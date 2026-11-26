@@ -1,0 +1,25 @@
+﻿#,file,title,title_fa,genre_fa,mood_fa,bpm,key_root,scale
+1,01-midnight-city-lights.mp3,Midnight City Lights,چراغ‌های شهر نیمه‌شب,پاپ شاد,شاد / پرانرژی,116,62,major
+2,02-golden-hour.mp3,Golden Hour,ساعت طلایی,پاپ شاد,شاد / گرم,104,60,major
+3,03-lofi-rainy-window.mp3,Rainy Window,پنجرهٔ بارانی,لوفای,آرام / دلتنگی,84,57,dorian
+4,04-drive-at-sunset.mp3,Drive at Sunset,رانندگی در غروب,EDM / دنس,پرانرژی,126,57,minor
+5,05-persian-dawn.mp3,Persian Dawn,سپیدهٔ ایرانی,سنتی / فیوژن,آرام / معنوی,88,62,hijaz
+6,06-marimba-sunshine.mp3,Marimba Sunshine,آفتاب ماریمبا,بیکلام / فانک,شاد / سبک,112,64,lydian
+7,07-space-lullaby.mp3,Space Lullaby,لالایی فضا,چیل / امبینت,آرام / خواب‌آور,68,55,major
+8,08-neon-street.mp3,Neon Street,خیابان نئون,EDM / دنس,پرانرژی,124,52,phrygian
+9,09-acoustic-morning.mp3,Acoustic Morning,صبح آکوستیک,آکوستیک / شاد,شاد / نرم,96,60,major
+10,10-violet-trap.mp3,Violet Trap,ترپ بنفش,ترپ,پرانرژی / تاریک,140,57,harmonic_minor
+11,11-heart-of-tehran.mp3,Heart of Tehran,قلب تهران,پاپ ایرانی,احساسی / شاد,108,57,minor
+12,12-deep-blue.mp3,Deep Blue,آبی عمیق,دیپ هاوس,آرام / پرانرژی,118,54,minor
+13,13-rain-on-tiles.mp3,Rain on Tiles,باران روی کاشی,چیل / سنتی,آرام / تفکر,90,55,hijaz
+14,14-electric-summer.mp3,Electric Summer,تابستان الکتریکی,EDM / دنس,پرانرژی,128,62,major
+15,15-soft-piano-night.mp3,Soft Piano Night,پنجرهٔ پیانوی شب,پاپ / پیانو,آرام / احساسی,76,57,minor
+16,16-saffron-sky.mp3,Saffron Sky,آسمان زعفرانی,سنتی / فیوژن,شاد / اصیل,100,60,hijaz
+17,17-bassline-bloom.mp3,Bassline Bloom,شکوفهٔ بیس‌لاین,دنس / فانک,پرانرژی,120,55,dorian
+18,18-quiet-library.mp3,Quiet Library,کتابخانهٔ ساکت,لوفای / مطالعه,آرام / تمرکز,78,60,major
+19,19-train-to-north.mp3,Train to the North,قطار به شمال,پاپ / سفر,شاد / دلتنگ,102,65,major
+20,20-burning-star.mp3,Burning Star,ستارهٔ سوزان,EDM / ترنس,پرانرژی,132,59,minor
+21,21-starlit-garden.mp3,Starlit Garden,باغ پرستاره,چیل / امبینت,آرام / رمانتیک,72,60,lydian
+22,22-velvet-noon.mp3,Velvet Noon,ظهر مخملی,لوفای / جاز,آرام / شیک,92,58,dorian
+23,23-rising-tide.mp3,Rising Tide,جزر و مد,سینماتیک,حماسی / آرام,80,50,minor
+24,24-sugar-nights.mp3,Sugar Nights,شب‌های شکری,پاپ شاد,شاد / رقص,110,62,major

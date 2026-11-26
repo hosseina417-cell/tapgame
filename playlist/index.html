@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>پلی‌لیست ۱۲۲ آهنگ + ۲۴ ترک آمادهٔ دانلود</title>
+<style>
+  :root{
+    --bg:#0a0a12; --bg2:#12121f; --card:#171728; --line:#26263c;
+    --txt:#eceaf5; --dim:#9b98b5; --acc:#8b5cf6; --acc2:#22d3ee; --ok:#34d399;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; background:radial-gradient(1200px 600px at 80% -10%,#241a4d 0%,transparent 60%),
+                        radial-gradient(900px 500px at 0% 10%,#0d3346 0%,transparent 55%),var(--bg);
+    color:var(--txt); font-family:"Vazirmatn","IRANSans",Tahoma,"Segoe UI",sans-serif;
+    line-height:1.7; -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1080px;margin:0 auto;padding:32px 18px 80px}
+  header h1{font-size:clamp(24px,4vw,38px);margin:0 0 8px;letter-spacing:-.5px}
+  header h1 span{background:linear-gradient(90deg,var(--acc),var(--acc2));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .sub{color:var(--dim);margin:0 0 22px;font-size:15px}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:0 0 26px}
+  .stat{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px}
+  .stat b{display:block;font-size:24px;color:var(--acc2)}
+  .stat small{color:var(--dim);font-size:12.5px}
+  .toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:0 0 26px}
+  input[type=search]{
+    flex:1;min-width:220px;background:var(--bg2);border:1px solid var(--line);color:var(--txt);
+    border-radius:12px;padding:12px 16px;font-family:inherit;font-size:14px;outline:none
+  }
+  input[type=search]:focus{border-color:var(--acc)}
+  .chip{background:var(--bg2);border:1px solid var(--line);color:var(--dim);border-radius:999px;
+        padding:8px 14px;font-size:13px;cursor:pointer;user-select:none;transition:.15s}
+  .chip.on{background:linear-gradient(90deg,rgba(139,92,246,.28),rgba(34,211,238,.22));color:#fff;border-color:var(--acc)}
+  h2{font-size:20px;margin:38px 0 6px;display:flex;align-items:center;gap:10px}
+  h2 .dot{width:9px;height:9px;border-radius:50%;background:var(--acc);box-shadow:0 0 14px var(--acc)}
+  h2 small{color:var(--dim);font-weight:400;font-size:13px}
+  .note{background:linear-gradient(180deg,rgba(34,211,238,.10),rgba(139,92,246,.08));
+        border:1px solid var(--line);border-radius:16px;padding:16px 18px;margin:14px 0 22px;font-size:14px}
+  .note b{color:var(--acc2)}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  thead th{text-align:right;color:var(--dim);font-weight:500;font-size:12.5px;padding:8px 10px;border-bottom:1px solid var(--line)}
+  tbody tr{border-bottom:1px solid rgba(38,38,60,.6)}
+  tbody tr:hover{background:rgba(139,92,246,.07)}
+  tbody td{padding:10px}
+  td.num{color:var(--dim);width:44px;font-variant-numeric:tabular-nums}
+  td.title{font-weight:600}
+  td.artist{color:var(--dim)}
+  td.yr{color:var(--dim);width:70px;font-variant-numeric:tabular-nums}
+  td.links{white-space:nowrap;width:150px}
+  a.btn{display:inline-block;text-decoration:none;font-size:12px;padding:5px 10px;border-radius:8px;
+        border:1px solid var(--line);color:var(--dim);margin-inline-start:5px;transition:.15s}
+  a.btn:hover{color:#fff;border-color:var(--acc);background:rgba(139,92,246,.18)}
+  a.yt:hover{border-color:#ff4d4d;background:rgba(255,77,77,.15)}
+  a.sp:hover{border-color:#1db954;background:rgba(29,185,84,.15)}
+  .tracks{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px;margin-top:16px}
+  .track{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px}
+  .track .t{font-weight:700;margin-bottom:2px}
+  .track .m{color:var(--dim);font-size:12.5px;margin-bottom:10px}
+  .track .tag{display:inline-block;font-size:11px;padding:2px 8px;border-radius:999px;
+              background:rgba(34,211,238,.12);color:var(--acc2);margin-inline-start:6px}
+  audio{width:100%;height:34px;filter:invert(.92) hue-rotate(180deg)}
+  a.dl{display:inline-block;margin-top:8px;font-size:12.5px;color:var(--acc2);text-decoration:none}
+  a.dl:hover{text-decoration:underline}
+  .hide{display:none!important}
+  footer{margin-top:50px;color:var(--dim);font-size:12.5px;border-top:1px solid var(--line);padding-top:18px}
+  code{background:var(--bg2);border:1px solid var(--line);padding:1px 6px;border-radius:6px;font-size:12px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>پلی‌لیست <span>«شاد و نرم»</span> — ۱۲۲ آهنگ + ۲۴ ترک آمادهٔ دانلود</h1>
+  <p class="sub">فارسی + خارجی · میکس شاد، آرام و پرانرژی · ساخته‌شده برای دانلود و گوش دادن آفلاین</p>
+</header>
+
+<div class="stats">
+  <div class="stat"><b>۱۲۲</b><small>آهنگ در پلی‌لیست (فارسی + خارجی)</small></div>
+  <div class="stat"><b>۲۴</b><small>فایل MP3 واقعی و بی‌کلام</small></div>
+  <div class="stat"><b>۳۷ دقیقه</b><small>مجموع موسیقی اورجینال قابل دانلود</small></div>
+  <div class="stat"><b>۰ ریال</b><small>هزینه — همه رایگان و قانونی</small></div>
+</div>
+
+<div class="toolbar" style="margin-bottom:6px">
+  <a class="btn" href="downloads/shad-o-narm-24-tracks.zip" download
+     style="font-size:15px;padding:12px 20px;border-radius:12px;color:#fff;border-color:var(--acc);
+            background:linear-gradient(90deg,rgba(139,92,246,.55),rgba(34,211,238,.40));font-weight:700">
+    ⬇ دانلود همهٔ ۲۴ ترک (ZIP · ۴۲ مگابایت)
+  </a>
+  <a class="btn" href="songs-122.txt" download style="font-size:14px;padding:12px 16px;border-radius:12px">
+    📄 فهرست ۱۲۲ آهنگ (متنی)
+  </a>
+  <a class="btn" href="playlist.m3u" download style="font-size:14px;padding:12px 16px;border-radius:12px">
+    🎧 playlist.m3u
+  </a>
+</div>
+
+<div class="note">
+  <b>مهم:</b> لینک دانلود مستقیم آهنگ‌های کپی‌رایت‌دار (اسپاتیفای / یوتیوب‌موزیک) قانونی نیست و نمی‌شود گذاشت.
+  پس این صفحه دو بخش دارد:
+  <br>۱) <b>۱۲۲ آهنگ معروف</b> با لینک رسمی اسپاتیفای و یوتیوب (با اشتراک پریمیوم آفلاین ذخیره می‌شوند).
+  <br>۲) <b>۲۴ ترک MP3</b> که خودم مخصوص تو ساختم — بدون کپی‌رایت، آزاد برای دانلود، استفاده و اشتراک‌گذاری (فایل ZIP هم در پوشهٔ <code>downloads/</code> هست).
+</div>
+
+<div class="toolbar">
+  <input id="q" type="search" placeholder="جست‌وجو در نام آهنگ یا خواننده...">
+  <div class="chip on" data-filter="all">همه</div>
+  <div class="chip" data-filter="fa">فارسی</div>
+  <div class="chip" data-filter="intl">خارجی</div>
+  <div class="chip" data-filter="mp3">MP3 آماده</div>
+</div>
+
+<!-- ================= ORIGINALS ================= -->
+<h2 id="mp3"><span class="dot"></span> ۲۴ ترک آمادهٔ دانلود <small>بی‌کلام · ساختهٔ اختصاصی · بدون کپی‌رایت</small></h2>
+<p class="sub">همه قابل پخش همین‌جا و دانلود با کلیک راست (یا فایل ZIP در پوشهٔ <code>downloads/</code>). سبک‌ها: پاپ شاد، لوفای، دنس، ترپ، سنتی-فیوژن، امبینت.</p>
+<div class="tracks" id="trackGrid">
+  <div class="track" data-kind="mp3" data-s="midnight city lights چراغ‌های شهر نیمه‌شب پاپ شاد پرانرژی"><div class="t">Midnight City Lights</div><div class="m">چراغ‌های شهر نیمه‌شب <span class="tag">پاپ شاد</span><span class="tag">۱۱۶ BPM</span></div><audio controls preload="none" src="audio/01-midnight-city-lights.mp3"></audio><a class="dl" href="audio/01-midnight-city-lights.mp3" download>⬇ دانلود MP3</a></div>
+  <div class="track" data-kind="mp3" data-s="golden hour ساعت طلایی پاپ شاد"><div class="t">Golden Hour</div><div class="m">ساعت طلایی <span class="tag">پاپ گرم</span><span class="tag">۱۰۴ BPM</span></div><audio controls preload="none" src="audio/02-golden-hour.mp3"></audio><a class="dl" href="audio/02-golden-hour.mp3" download>⬇ دانلود MP3</a></div>
+  <div class="track" data-kind="mp3" data-s="rainy window پنجره بارانی لوفای"><div class="t">Rainy Window</div><div class="m">پنجرهٔ بارانی <span class="tag">لوفای</span><span class="tag">۸۴ BPM</span></div><audio controls preload="none" src="audio/03-lofi-rainy-window.mp3"></audio><a class="dl" href="audio/03-lofi-rainy-window.mp3" download>⬇ دانلود MP3</a></div>
+  <div class="track" data-kind="mp3" data-s="drive at sunset رانندگی غروب edm دنس"><div class="t">Drive at Sunset</div><div class="m">رانندگی در غروب <span class="tag">EDM</span><span class="tag">۱۲۶ BPM</span></div><audio controls preload="none" src="audio/04-drive-at-sunset.mp3"></audio><a class="dl" href="audio/04-drive-at-sunset.mp3" download>⬇ دانلود MP3</a></div>
+  <div class="track" data-kind="mp3" data-s="persian dawn سپیده ایرانی سنتی فیوژن"><div class="t">Persian Dawn</div><div class="m">سپیدهٔ ایرانی <span class="tag">سنتی/فیوژن</span><span class="tag">۸۸ BPM</span></div><audio controls preload="none" src="audio/05-persian-dawn.mp3"></audio><a class="dl" href="audio/05-persian-dawn.mp3" download>⬇ دانلود MP3</a></div>
+  <div class="track" data-kind="mp3" data-s="marimba sunshine آفتاب ماریمبا فانک"><div class="t">Marimba Sunshine</div><div class="m">آفتاب ماریمبا <span class="tag">فانک</span><span class="tag">۱۱۲ BPM</span></div><audio controls preload="none" src="audio/06-marimba-sunshine.mp3"></audio><a class="dl" href="audio/06-marimba-sunshine.mp3" download>⬇ دانلود MP3</a></div>
+  <div class="track" data-kind="mp3" data-s="space lullaby لالایی فضا امبینت چیل"><div class="t">Space Lullaby</div><div class="m">لالایی فضا <span class="tag">امبینت</span><span class="tag">۶۸ BPM</span></div><audio controls preload="none" src="audio/07-space-lullaby.mp3"></audio><a class="dl" href="audio/07-space-lullaby.mp3" download>⬇ دانلود MP3</a></div>
+  <div class="track" data-kind="mp3" data-s="neon street خیابان نئون edm دنس"><div class="t">Neon Street</div><div class="m">خیابان نئون <span class="tag">EDM</span><span class="tag">۱۲۴ BPM</span></div><audio controls preload="none" src="audio/08-neon-street.mp3"></audio><a class="dl" href="audio/08-neon-street.mp3" download>⬇ دانلود MP3</a></div>
+  <div class="track" data-kind="mp3" data-s="acoustic morning صبح آکوستیک گیتار"><div class="t">Acoustic Morning</div><div class="m">صبح آکوستیک <span class="tag">آکوستیک</span><span class="tag">۹۶ BPM</span></div><audio controls preload="none" src="audio/09-acoustic-morning.mp3"></audio><a class="dl" href="audio/09-acoustic-morning.mp3" download>⬇ دانلود MP3</a></div>
+  <div class="track" data-kind="mp3" data-s="violet trap ترپ بنفش"><div class="t">Violet Trap</div><div class="m">ترپ بنفش <span class="tag">ترپ</span><span class="tag">۱۴۰ BPM</span></div><audio controls preload="none" src="audio/10-violet-trap.mp3"></audio><a class="dl" href="audio/10-violet-trap.mp3" download>⬇ دانلود MP3</a></div>
+  <div class="track" data-kind="mp3" data-s="heart of tehran قلب تهران پاپ ایرانی"><div class="t">Heart of Tehran</div><div class="m">قلب تهران <span class="tag">پاپ ایرانی</span><span class="tag">۱۰۸ BPM</span></div><audio controls preload="none" src="audio/11-heart-of-tehran.mp3"></audio><a class="dl" href="audio/11-heart-of-tehran.mp3" download>⬇ دانلود MP3</a></div>
+  <div class="track" data-kind="mp3" data-s="deep blue آبی عمیق دیپ هاوس"><div class="t">Deep Blue</div><div class="m">آبی عمیق <span class="tag">دیپ هاوس</span><span class="tag">۱۱۸ BPM</span></div><audio controls preload="none" src="audio/12-deep-blue.mp3"></audio><a class="dl" href="audio/12-deep-blue.mp3" download>⬇ دانلود MP3</a></div>
+  <div class="track" data-kind="mp3" data-s="rain on tiles باران روی کاشی سنتی"><div class="t">Rain on Tiles</div><div class="m">باران روی کاشی <span class="tag">سنتی</span><span class="tag">۹۰ BPM</span></div><audio controls preload="none" src="audio/13-rain-on-tiles.mp3"></audio><a class="dl" href="audio/13-rain-on-tiles.mp3" download>⬇ دانلود MP3</a></div>
+  <div class="track" data-kind="mp3" data-s="electric summer تابستان الکتریکی edm"><div class="t">Electric Summer</div><div class="m">تابستان الکتریکی <span class="tag">EDM</span><span class="tag">۱۲۸ BPM</span></div><audio controls preload="none" src="audio/14-electric-summer.mp3"></audio><a class="dl" href="audio/14-electric-summer.mp3" download>⬇ دانلود MP3</a></div>
+  <div class="track" data-kind="mp3" data-s="soft piano night پیانو شب آرام احساسی"><div class="t">Soft Piano Night</div><div class="m">شب پیانو <span class="tag">پیانو</span><span class="tag">۷۶ BPM</span></div><audio controls preload="none" src="audio/15-soft-piano-night.mp3"></audio><a class="dl" href="audio/15-soft-piano-night.mp3" download>⬇ دانلود MP3</a></div>
+  <div class="track" data-kind="mp3" data-s="saffron sky آسمان زعفرانی سنتی فیوژن شاد"><div class="t">Saffron Sky</div><div class="m">آسمان زعفرانی <span class="tag">سنتی/فیوژن</span><span class="tag">۱۰۰ BPM</span></div><audio controls preload="none" src="audio/16-saffron-sky.mp3"></audio><a class="dl" href="audio/16-saffron-sky.mp3" download>⬇ دانلود MP3</a></div>
+  <div class="track" data-kind="mp3" data-s="bassline bloom بیس لاین دنس فانک"><div class="t">Bassline Bloom</div><div class="m">شکوفهٔ بیس‌لاین <span class="tag">دنس</span><span class="tag">۱۲۰ BPM</span></div><audio controls preload="none" src="audio/17-bassline-bloom.mp3"></audio><a class="dl" href="audio/17-bassline-bloom.mp3" download>⬇ دانلود MP3</a></div>
+  <div class="track" data-kind="mp3" data-s="quiet library کتابخانه ساکت لوفای مطالعه"><div class="t">Quiet Library</div><div class="m">کتابخانهٔ ساکت <span class="tag">لوفای</span><span class="tag">۷۸ BPM</span></div><audio controls preload="none" src="audio/18-quiet-library.mp3"></audio><a class="dl" href="audio/18-quiet-library.mp3" download>⬇ دانلود MP3</a></div>
+  <div class="track" data-kind="mp3" data-s="train to the north قطار شمال پاپ سفر"><div class="t">Train to the North</div><div class="m">قطار به شمال <span class="tag">پاپ/سفر</span><span class="tag">۱۰۲ BPM</span></div><audio controls preload="none" src="audio/19-train-to-north.mp3"></audio><a class="dl" href="audio/19-train-to-north.mp3" download>⬇ دانلود MP3</a></div>
+  <div class="track" data-kind="mp3" data-s="burning star ستاره سوزان ترنس edm"><div class="t">Burning Star</div><div class="m">ستارهٔ سوزان <span class="tag">ترنس</span><span class="tag">۱۳۲ BPM</span></div><audio controls preload="none" src="audio/20-burning-star.mp3"></audio><a class="dl" href="audio/20-burning-star.mp3" download>⬇ دانلود MP3</a></div>
+  <div class="track" data-kind="mp3" data-s="starlit garden باغ پرستاره امبینت"><div class="t">Starlit Garden</div><div class="m">باغ پرستاره <span class="tag">امبینت</span><span class="tag">۷۲ BPM</span></div><audio controls preload="none" src="audio/21-starlit-garden.mp3"></audio><a class="dl" href="audio/21-starlit-garden.mp3" download>⬇ دانلود MP3</a></div>
+  <div class="track" data-kind="mp3" data-s="velvet noon ظهر مخملی لوفای جاز"><div class="t">Velvet Noon</div><div class="m">ظهر مخملی <span class="tag">جاز/لوفای</span><span class="tag">۹۲ BPM</span></div><audio controls preload="none" src="audio/22-velvet-noon.mp3"></audio><a class="dl" href="audio/22-velvet-noon.mp3" download>⬇ دانلود MP3</a></div>
+  <div class="track" data-kind="mp3" data-s="rising tide جزر و مد سینماتیک"><div class="t">Rising Tide</div><div class="m">جزر و مد <span class="tag">سینماتیک</span><span class="tag">۸۰ BPM</span></div><audio controls preload="none" src="audio/23-rising-tide.mp3"></audio><a class="dl" href="audio/23-rising-tide.mp3" download>⬇ دانلود MP3</a></div>
+  <div class="track" data-kind="mp3" data-s="sugar nights شب‌های شکری پاپ شاد"><div class="t">Sugar Nights</div><div class="m">شب‌های شکری <span class="tag">پاپ شاد</span><span class="tag">۱۱۰ BPM</span></div><audio controls preload="none" src="audio/24-sugar-nights.mp3"></audio><a class="dl" href="audio/24-sugar-nights.mp3" download>⬇ دانلود MP3</a></div>
+</div>
+
+<!-- ================= PERSIAN ================= -->
+<h2><span class="dot"></span> آهنگ‌های فارسی <small>۸۲ آهنگ</small></h2>
+<table>
+<thead><tr><th>#</th><th>آهنگ</th><th>خواننده</th><th>سال</th><th>لینک</th></tr></thead>
+<tbody id="faBody"></tbody>
+</table>
+
+<!-- ================= INTERNATIONAL ================= -->
+<h2><span class="dot"></span> آهنگ‌های خارجی <small>۴۰ آهنگ</small></h2>
+<table>
+<thead><tr><th>#</th><th>Track</th><th>Artist</th><th>Year</th><th>Links</th></tr></thead>
+<tbody id="intlBody"></tbody>
+</table>
+
+<footer>
+  <p><b>چطور آفلاین دانلود کنم؟</b></p>
+  <p>۱) ترک‌های MP3 همین صفحه: روی «دانلود MP3» بزن، یا کل پوشهٔ <code>downloads/</code> را بردار (شامل <code>playlist.m3u</code> برای پخش در VLC).</p>
+  <p>۲) آهنگ‌های کپی‌رایت‌دار: با <b>Spotify Premium</b> پلی‌لیست را بساز و «Download» بزن، یا با <b>YouTube Music Premium</b> آهنگ‌ها را «Save offline» کن — قانونی و بدون دردسر.</p>
+  <p style="margin-top:14px;opacity:.8">ترک‌های MP3 ساختهٔ همین پروژه و آزاد برای استفاده‌اند (CC0). بقیهٔ آهنگ‌ها ملک خواننده‌ها و ناشرانشان هستند.</p>
+</footer>
+</div>
+
+<script>
+const fa = [
+  // محسن یگانه
+  ["خیال تو","محسن یگانه",2007],["آخه دل من","محسن یگانه",2010],["نشکن دلمو","محسن یگانه",2014],
+  ["بهت قول میدم","محسن یگانه",2011],["وابستگی","محسن یگانه",2012],["هوایی شدی","محسن یگانه",2012],
+  ["درکم کن","محسن یگانه",2015],["نگاه من","محسن یگانه",2014],["حباب","محسن یگانه",2012],
+  ["نفس‌های بی‌هدف","محسن یگانه",2008],
+  // رضا صادقی
+  ["به جهنم","رضا صادقی",2014],["حالا برگرد","رضا صادقی",2006],["یکی بود یکی نبود","رضا صادقی",2007],
+  ["خوشحالم","رضا صادقی",2013],["نبض من","رضا صادقی",2016],["دلبر","رضا صادقی",2018],
+  ["تو رفتی","رضا صادقی",2011],["بغض","رضا صادقی",2015],
+  // محسن چاوشی
+  ["سنتوری","محسن چاوشی",2007],["کجایی","محسن چاوشی",2008],["دیوونه","محسن چاوشی",2010],
+  ["چرا","محسن چاوشی",2011],["دست خط","محسن چاوشی",2012],["حریص","محسن چاوشی",2009],
+  ["ترس","محسن چاوشی",2014],["من با تو","محسن چاوشی",2013],["بی‌خیال","محسن چاوشی",2015],
+  ["آدم‌آهنی","محسن چاوشی",2016],
+  // مرتضی پاشایی
+  ["یکی هست","مرتضی پاشایی",2013],["عشق من","مرتضی پاشایی",2012],["به من چه","مرتضی پاشایی",2013],
+  ["تنها نه","مرتضی پاشایی",2014],["این روزا","مرتضی پاشایی",2012],["گل گلدون","مرتضی پاشایی",2014],
+  // بابک جهانبخش
+  ["پاییز","بابک جهانبخش",2013],["این روزا","بابک جهانبخش",2015],["خاطره","بابک جهانبخش",2014],
+  ["دلتنگی","بابک جهانبخش",2016],["نباشی","بابک جهانبخش",2017],
+  // شادمهر عقیلی
+  ["دهاتی","شادمهر عقیلی",2005],["عاشق شدم","شادمهر عقیلی",2004],["پریشون","شادمهر عقیلی",2006],
+  ["تقدیر","شادمهر عقیلی",2003],["دلربا","شادمهر عقیلی",2007],["پرنده","شادمهر عقیلی",2008],
+  ["تقویم","شادمهر عقیلی",2002],
+  // مسیح و آرش AP
+  ["تورو می‌خوام","مسیح و آرش AP",2011],["دیوونه","مسیح و آرش AP",2013],["عشق","مسیح و آرش AP",2012],
+  ["بی‌خیال","مسیح و آرش AP",2014],["بارون","مسیح و آرش AP",2015],
+  // سیروان خسروی
+  ["چرا","سیروان خسروی",2013],["حس عجیبی","سیروان خسروی",2015],["بی‌خیال","سیروان خسروی",2016],
+  ["منو ببخش","سیروان خسروی",2014],["دیوونه‌وار","سیروان خسروی",2017],
+  // بنیامین بهادری
+  ["آهسته","بنیامین بهادری",2006],["پاییز","بنیامین بهادری",2008],["بغض","بنیامین بهادری",2010],
+  ["دیوونه","بنیامین بهادری",2011],["آدم‌فروش","بنیامین بهادری",2012],
+  // ماکان بند
+  ["می‌خوامت","ماکان بند",2017],["تو بگو","ماکان بند",2018],["دیوونه جان","ماکان بند",2019],
+  ["عشق تو","ماکان بند",2020],
+  // عرفان طهماسبی
+  ["لالایی","عرفان طهماسبی",2021],["جدایی","عرفان طهماسبی",2022],["آرام جان","عرفان طهماسبی",2023],
+  // قدیمی‌ها و سنتی
+  ["نسل من","گوگوش",1975],["دو پنجره","گوگوش",1973],["بگو نیستم","گوگوش",1976],
+  ["سوغاتی","هایده",1972],["گل سنگم","هایده",1974],
+  ["خدا کنه","مهستی",1975],
+  ["تصور کن","داریوش",1973],["بوی گندم","داریوش",1971],
+  ["بارون بارونه","ویگن",1960],
+  ["کوچ بنفشه‌ها","فرهاد مهراد",1972],
+  ["مرغ سحر","محمدرضا شجریان",1985],["رباعیات خیام","محمدرضا شجریان",1990],
+  ["چرا رفتی","همایون شجریان",2012],
+  ["ربنا","علیرضا قربانی",2010]
+];
+
+const intl = [
+  ["Blinding Lights","The Weeknd",2019],["Levitating","Dua Lipa",2020],["Shape of You","Ed Sheeran",2017],
+  ["Yellow","Coldplay",2000],["Viva la Vida","Coldplay",2008],["Someone Like You","Adele",2011],
+  ["As It Was","Harry Styles",2022],["lovely","Billie Eilish & Khalid",2018],["Just the Way You Are","Bruno Mars",2010],
+  ["Locked Out of Heaven","Bruno Mars",2012],["Diamonds","Rihanna",2012],["One Dance","Drake",2016],
+  ["Kill Bill","SZA",2022],["Circles","Post Malone",2019],["Say So","Doja Cat",2019],
+  ["Tití Me Preguntó","Bad Bunny",2022],["Dynamite","BTS",2020],["How You Like That","BLACKPINK",2020],
+  ["Anti-Hero","Taylor Swift",2022],["drivers license","Olivia Rodrigo",2021],["Happy","Pharrell Williams",2013],
+  ["Uptown Funk","Mark Ronson ft. Bruno Mars",2014],["Wake Me Up","Avicii",2013],["Animals","Martin Garrix",2013],
+  ["Faded","Alan Walker",2015],["Summer","Calvin Harris",2014],["Titanium","David Guetta ft. Sia",2011],
+  ["Firestone","Kygo ft. Conrad Sewell",2014],["Sugar","Maroon 5",2014],["Counting Stars","OneRepublic",2013],
+  ["Believer","Imagine Dragons",2017],["Summertime Sadness","Lana Del Rey",2012],["Pink + White","Frank Ocean",2016],
+  ["Billie Jean","Michael Jackson",1982],["Bohemian Rhapsody","Queen",1975],["Dancing Queen","ABBA",1976],
+  ["Lose Yourself","Eminem",2002],["Waka Waka","Shakira",2010],["Peaches","Justin Bieber",2021],
+  ["Levitating (DaBaby Remix)","Dua Lipa",2020]
+];
+
+const spSearch = q => "https://open.spotify.com/search/" + encodeURIComponent(q);
+const ytSearch = q => "https://www.youtube.com/results?search_query=" + encodeURIComponent(q);
+const pad = n => String(n).padStart(2,"0");
+
+function render(tbody, rows){
+  tbody.innerHTML = rows.map((r,i)=>{
+    const [title, artist, year] = r;
+    const q = artist + " " + title;
+    return `<tr data-kind="${tbody.dataset.kind}" data-s="${(title+' '+artist).toLowerCase()}">
+      <td class="num">${pad(i+1)}</td>
+      <td class="title">${title}</td>
+      <td class="artist">${artist}</td>
+      <td class="yr">${year || "—"}</td>
+      <td class="links">
+        <a class="btn sp" target="_blank" rel="noopener" href="${spSearch(q)}">Spotify</a>
+        <a class="btn yt" target="_blank" rel="noopener" href="${ytSearch(q)}">YouTube</a>
+      </td></tr>`;
+  }).join("");
+}
+
+const faBody = document.getElementById("faBody");
+faBody.dataset.kind = "fa";
+render(faBody, fa);
+const intlBody = document.getElementById("intlBody");
+intlBody.dataset.kind = "intl";
+render(intlBody, intl);
+
+// filters
+let filter = "all";
+const chips = [...document.querySelectorAll(".chip")];
+chips.forEach(c => c.onclick = () => {
+  chips.forEach(x=>x.classList.remove("on"));
+  c.classList.add("on");
+  filter = c.dataset.filter;
+  apply();
+});
+
+const q = document.getElementById("q");
+q.oninput = apply;
+
+function apply(){
+  const term = q.value.trim().toLowerCase();
+  document.querySelectorAll("#faBody tr, #intlBody tr").forEach(tr=>{
+    const okKind = filter === "all" || filter === tr.dataset.kind;
+    const okTerm = !term || tr.dataset.s.includes(term) || tr.textContent.toLowerCase().includes(term);
+    tr.classList.toggle("hide", !(okKind && okTerm));
+  });
+  document.querySelectorAll(".track").forEach(t=>{
+    const okKind = filter === "all" || filter === "mp3";
+    const okTerm = !term || t.dataset.s.includes(term);
+    t.classList.toggle("hide", !(okKind && okTerm));
+  });
+  document.getElementById("trackGrid").classList.toggle("hide", !(filter==="all"||filter==="mp3"));
+  document.querySelectorAll("h2").forEach(h=>{
+    if(h.id === "mp3") return; // originals card
+    const lang = h.textContent.includes("فارسی") ? "fa" : (h.textContent.includes("خارجی") ? "intl" : null);
+    if(lang) h.classList.toggle("hide", !(filter==="all"||filter===lang));
+  });
+  document.querySelectorAll("table").forEach(tb=>{
+    const kind = tb.querySelector("tbody").dataset.kind;
+    tb.classList.toggle("hide", !(filter==="all"||filter===kind));
+  });
+}
+</script>
+</body>
+</html>

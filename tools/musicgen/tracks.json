@@ -1,0 +1,121 @@
+[
+  {"file": "01-midnight-city-lights.mp3", "name": "Midnight City Lights", "name_fa": "چراغ‌های شهر نیمه‌شب", "genre_fa": "پاپ شاد", "mood_fa": "شاد / پرانرژی",
+   "bpm": 116, "scale": "major", "root": 62, "prog": [0, 4, 5, 3, 0, 4, 5, 3],
+   "harmonics": "supersaw", "lead_inst": "lead", "lead_density": 0.7, "bass_kind": "synth",
+   "drums": "house", "reverb_mix": 0.22, "delay": 1, "cutoff": 5200, "brightness": 0.85, "energy": 1.1, "bars": 40},
+
+  {"file": "02-golden-hour.mp3", "name": "Golden Hour", "name_fa": "ساعت طلایی", "genre_fa": "پاپ شاد", "mood_fa": "شاد / گرم",
+   "bpm": 104, "scale": "major", "root": 60, "prog": [0, 5, 3, 4],
+   "harmonics": "ep", "lead_inst": "ep", "lead_density": 0.6, "bass_kind": "finger",
+   "drums": "pop", "reverb_mix": 0.24, "delay": 0, "cutoff": 3600, "brightness": 0.6, "energy": 0.95, "bars": 40},
+
+  {"file": "03-lofi-rainy-window.mp3", "name": "Rainy Window", "name_fa": "پنجرهٔ بارانی", "genre_fa": "لوفای", "mood_fa": "آرام / دلتنگی",
+   "bpm": 84, "scale": "dorian", "root": 57, "prog": [0, 3, 0, 6],
+   "harmonics": "ep", "lead_inst": "ep", "lead_density": 0.35, "bass_kind": "finger",
+   "drums": "lofi", "swing": 0.25, "reverb_mix": 0.34, "delay": 1, "cutoff": 2200, "brightness": 0.45, "energy": 0.7, "bars": 36},
+
+  {"file": "04-drive-at-sunset.mp3", "name": "Drive at Sunset", "name_fa": "رانندگی در غروب", "genre_fa": "EDM / دنس", "mood_fa": "پرانرژی",
+   "bpm": 126, "scale": "minor", "root": 57, "prog": [0, 5, 3, 4, 0, 5, 6, 4],
+   "harmonics": "supersaw", "lead_inst": "lead", "lead_density": 0.75, "bass_kind": "synth",
+   "drums": "house", "reverb_mix": 0.2, "delay": 1, "cutoff": 6200, "brightness": 0.95, "energy": 1.2, "bars": 40},
+
+  {"file": "05-persian-dawn.mp3", "name": "Persian Dawn", "name_fa": "سپیدهٔ ایرانی", "genre_fa": "سنتی / فیوژن", "mood_fa": "آرام / معنوی",
+   "bpm": 88, "scale": "hijaz", "root": 62, "prog": [0, 0, 3, 4],
+   "harmonics": "bell", "lead_inst": "flute", "lead_density": 0.45, "bass_kind": "sub",
+   "drums": "cinematic", "reverb_mix": 0.4, "delay": 1, "cutoff": 3000, "brightness": 0.5, "energy": 0.8, "bars": 36},
+
+  {"file": "06-marimba-sunshine.mp3", "name": "Marimba Sunshine", "name_fa": "آفتاب ماریمبا", "genre_fa": "بیکلام / فانک", "mood_fa": "شاد / سبک",
+   "bpm": 112, "scale": "lydian", "root": 64, "prog": [0, 4, 1, 5],
+   "harmonics": "marimba", "lead_inst": "marimba", "lead_density": 0.7, "bass_kind": "finger",
+   "drums": "bossa", "reverb_mix": 0.26, "delay": 1, "cutoff": 4000, "brightness": 0.7, "energy": 1.0, "bars": 36, "arp": 1},
+
+  {"file": "07-space-lullaby.mp3", "name": "Space Lullaby", "name_fa": "لالایی فضا", "genre_fa": "چیل / امبینت", "mood_fa": "آرام / خواب‌آور",
+   "bpm": 68, "scale": "major", "root": 55, "prog": [0, 5, 3, 4],
+   "harmonics": "pad", "lead_inst": "bell", "lead_density": 0.25, "bass_kind": "sub",
+   "drums": "none", "reverb_mix": 0.5, "delay": 1, "cutoff": 1800, "brightness": 0.35, "energy": 0.5, "bars": 32},
+
+  {"file": "08-neon-street.mp3", "name": "Neon Street", "name_fa": "خیابان نئون", "genre_fa": "EDM / دنس", "mood_fa": "پرانرژی",
+   "bpm": 124, "scale": "phrygian", "root": 52, "prog": [0, 0, 5, 3],
+   "harmonics": "supersaw", "lead_inst": "lead", "lead_density": 0.8, "bass_kind": "synth",
+   "drums": "trap", "reverb_mix": 0.18, "delay": 1, "cutoff": 5600, "brightness": 0.9, "energy": 1.2, "bars": 40},
+
+  {"file": "09-acoustic-morning.mp3", "name": "Acoustic Morning", "name_fa": "صبح آکوستیک", "genre_fa": "آکوستیک / شاد", "mood_fa": "شاد / نرم",
+   "bpm": 96, "scale": "major", "root": 60, "prog": [0, 4, 5, 3],
+   "harmonics": "guitar", "lead_inst": "guitar", "lead_density": 0.5, "bass_kind": "finger",
+   "drums": "pop", "reverb_mix": 0.3, "cutoff": 5000, "brightness": 0.7, "energy": 0.95, "bars": 36},
+
+  {"file": "10-violet-trap.mp3", "name": "Violet Trap", "name_fa": "ترپ بنفش", "genre_fa": "ترپ", "mood_fa": "پرانرژی / تاریک",
+   "bpm": 140, "scale": "harmonic_minor", "root": 57, "prog": [0, 5, 6, 4],
+   "harmonics": "bell", "lead_inst": "lead", "lead_density": 0.65, "bass_kind": "sub",
+   "drums": "trap", "reverb_mix": 0.24, "delay": 1, "cutoff": 4800, "brightness": 0.8, "energy": 1.1, "bars": 40},
+
+  {"file": "11-heart-of-tehran.mp3", "name": "Heart of Tehran", "name_fa": "قلب تهران", "genre_fa": "پاپ ایرانی", "mood_fa": "احساسی / شاد",
+   "bpm": 108, "scale": "minor", "root": 57, "prog": [0, 3, 4, 5],
+   "harmonics": "supersaw", "lead_inst": "flute", "lead_density": 0.55, "bass_kind": "finger",
+   "drums": "pop", "reverb_mix": 0.3, "delay": 1, "cutoff": 3800, "brightness": 0.6, "energy": 1.0, "bars": 40},
+
+  {"file": "12-deep-blue.mp3", "name": "Deep Blue", "name_fa": "آبی عمیق", "genre_fa": "دیپ هاوس", "mood_fa": "آرام / پرانرژی",
+   "bpm": 118, "scale": "minor", "root": 54, "prog": [0, 5, 3, 4, 0, 5, 6, 4],
+   "harmonics": "pad", "lead_inst": "lead", "lead_density": 0.4, "bass_kind": "synth",
+   "drums": "house", "reverb_mix": 0.3, "delay": 1, "cutoff": 3200, "brightness": 0.65, "energy": 1.0, "bars": 40},
+
+  {"file": "13-rain-on-tiles.mp3", "name": "Rain on Tiles", "name_fa": "باران روی کاشی", "genre_fa": "چیل / سنتی", "mood_fa": "آرام / تفکر",
+   "bpm": 90, "scale": "hijaz", "root": 55, "prog": [0, 3, 0, 4],
+   "harmonics": "bell", "lead_inst": "flute", "lead_density": 0.4, "bass_kind": "sub",
+   "drums": "cinematic", "reverb_mix": 0.42, "delay": 1, "cutoff": 2600, "brightness": 0.45, "energy": 0.7, "bars": 32},
+
+  {"file": "14-electric-summer.mp3", "name": "Electric Summer", "name_fa": "تابستان الکتریکی", "genre_fa": "EDM / دنس", "mood_fa": "پرانرژی",
+   "bpm": 128, "scale": "major", "root": 62, "prog": [0, 4, 5, 3],
+   "harmonics": "supersaw", "lead_inst": "lead", "lead_density": 0.85, "bass_kind": "synth",
+   "drums": "house", "reverb_mix": 0.2, "delay": 1, "cutoff": 6800, "brightness": 1.0, "energy": 1.25, "bars": 40},
+
+  {"file": "15-soft-piano-night.mp3", "name": "Soft Piano Night", "name_fa": "پنجرهٔ پیانوی شب", "genre_fa": "پاپ / پیانو", "mood_fa": "آرام / احساسی",
+   "bpm": 76, "scale": "minor", "root": 57, "prog": [0, 5, 3, 4],
+   "harmonics": "ep", "lead_inst": "ep", "lead_density": 0.4, "bass_kind": "sub",
+   "drums": "none", "reverb_mix": 0.45, "delay": 1, "cutoff": 2400, "brightness": 0.4, "energy": 0.6, "bars": 32},
+
+  {"file": "16-saffron-sky.mp3", "name": "Saffron Sky", "name_fa": "آسمان زعفرانی", "genre_fa": "سنتی / فیوژن", "mood_fa": "شاد / اصیل",
+   "bpm": 100, "scale": "hijaz", "root": 60, "prog": [0, 4, 0, 5],
+   "harmonics": "guitar", "lead_inst": "flute", "lead_density": 0.6, "bass_kind": "finger",
+   "drums": "flamenco", "reverb_mix": 0.28, "cutoff": 4200, "brightness": 0.65, "energy": 1.05, "bars": 36},
+
+  {"file": "17-bassline-bloom.mp3", "name": "Bassline Bloom", "name_fa": "شکوفهٔ بیس‌لاین", "genre_fa": "دنس / فانک", "mood_fa": "پرانرژی",
+   "bpm": 120, "scale": "dorian", "root": 55, "prog": [0, 3, 5, 3],
+   "harmonics": "ep", "lead_inst": "lead", "lead_density": 0.6, "bass_kind": "synth",
+   "drums": "house", "reverb_mix": 0.18, "delay": 1, "cutoff": 4400, "brightness": 0.75, "energy": 1.15, "bars": 40},
+
+  {"file": "18-quiet-library.mp3", "name": "Quiet Library", "name_fa": "کتابخانهٔ ساکت", "genre_fa": "لوفای / مطالعه", "mood_fa": "آرام / تمرکز",
+   "bpm": 78, "scale": "major", "root": 60, "prog": [0, 5, 1, 4],
+   "harmonics": "ep", "lead_inst": "marimba", "lead_density": 0.3, "bass_kind": "finger",
+   "drums": "lofi", "swing": 0.3, "reverb_mix": 0.38, "delay": 1, "cutoff": 2000, "brightness": 0.4, "energy": 0.65, "bars": 36, "arp": 1},
+
+  {"file": "19-train-to-north.mp3", "name": "Train to the North", "name_fa": "قطار به شمال", "genre_fa": "پاپ / سفر", "mood_fa": "شاد / دلتنگ",
+   "bpm": 102, "scale": "major", "root": 65, "prog": [0, 5, 3, 4],
+   "harmonics": "guitar", "lead_inst": "flute", "lead_density": 0.55, "bass_kind": "finger",
+   "drums": "pop", "reverb_mix": 0.3, "delay": 1, "cutoff": 4600, "brightness": 0.7, "energy": 1.0, "bars": 36},
+
+  {"file": "20-burning-star.mp3", "name": "Burning Star", "name_fa": "ستارهٔ سوزان", "genre_fa": "EDM / ترنس", "mood_fa": "پرانرژی",
+   "bpm": 132, "scale": "minor", "root": 59, "prog": [0, 5, 6, 4],
+   "harmonics": "supersaw", "lead_inst": "lead", "lead_density": 0.8, "bass_kind": "synth",
+   "drums": "house", "reverb_mix": 0.22, "delay": 1, "cutoff": 6400, "brightness": 0.95, "energy": 1.25, "bars": 40},
+
+  {"file": "21-starlit-garden.mp3", "name": "Starlit Garden", "name_fa": "باغ پرستاره", "genre_fa": "چیل / امبینت", "mood_fa": "آرام / رمانتیک",
+   "bpm": 72, "scale": "lydian", "root": 60, "prog": [0, 4, 1, 5],
+   "harmonics": "pad", "lead_inst": "bell", "lead_density": 0.35, "bass_kind": "sub",
+   "drums": "none", "reverb_mix": 0.5, "delay": 1, "cutoff": 2200, "brightness": 0.45, "energy": 0.6, "bars": 32, "arp": 1},
+
+  {"file": "22-velvet-noon.mp3", "name": "Velvet Noon", "name_fa": "ظهر مخملی", "genre_fa": "لوفای / جاز", "mood_fa": "آرام / شیک",
+   "bpm": 92, "scale": "dorian", "root": 58, "prog": [0, 3, 5, 6],
+   "harmonics": "ep", "lead_inst": "ep", "lead_density": 0.45, "bass_kind": "finger",
+   "drums": "bossa", "swing": 0.2, "reverb_mix": 0.32, "delay": 1, "cutoff": 2800, "brightness": 0.5, "energy": 0.85, "bars": 36},
+
+  {"file": "23-rising-tide.mp3", "name": "Rising Tide", "name_fa": "جزر و مد", "genre_fa": "سینماتیک", "mood_fa": "حماسی / آرام",
+   "bpm": 80, "scale": "minor", "root": 50, "prog": [0, 5, 3, 4],
+   "harmonics": "pad", "lead_inst": "lead", "lead_density": 0.3, "bass_kind": "sub",
+   "drums": "cinematic", "reverb_mix": 0.45, "delay": 1, "cutoff": 3000, "brightness": 0.55, "energy": 0.9, "bars": 32},
+
+  {"file": "24-sugar-nights.mp3", "name": "Sugar Nights", "name_fa": "شب‌های شکری", "genre_fa": "پاپ شاد", "mood_fa": "شاد / رقص",
+   "bpm": 110, "scale": "major", "root": 62, "prog": [0, 4, 1, 5],
+   "harmonics": "marimba", "lead_inst": "lead", "lead_density": 0.7, "bass_kind": "finger",
+   "drums": "pop", "reverb_mix": 0.24, "delay": 1, "cutoff": 4800, "brightness": 0.8, "energy": 1.1, "bars": 40, "arp": 1}
+]
