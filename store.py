@@ -1,52 +1,62 @@
 # -*- coding: utf-8 -*-
-"""ذخیرهٔ تنظیمات و کانفیگ‌های ذخیره‌شده"""
+"""Small, atomic local cache for public market data (no credentials stored)."""
+from __future__ import annotations
+
 import json
 import os
+import re
+import tempfile
+
 
 def data_dir():
     try:
         from kivy.app import App
         app = App.get_running_app()
-        if app is not None:
-            return app.user_data_dir
+        if app is not None and app.user_data_dir:
+            path = app.user_data_dir
+        else:
+            path = os.path.join(os.path.expanduser("~"), ".cryptoscope")
     except Exception:
-        pass
-    d = os.path.join(os.path.expanduser("~"), ".v2rayfinder")
-    os.makedirs(d, exist_ok=True)
-    return d
+        path = os.path.join(os.path.expanduser("~"), ".cryptoscope")
+    os.makedirs(path, exist_ok=True)
+    return path
 
-def _path(name):
-    return os.path.join(data_dir(), name)
 
-def load_json(name, default=None):
-    p = _path(name)
-    if not os.path.exists(p):
-        return default if default is not None else {}
+def _cache_path(coin_id):
+    raw_id = str(coin_id or "")
+    safe_id = re.sub(r"[^a-zA-Z0-9_-]", "", raw_id)
+    if not safe_id or safe_id != raw_id:
+        raise ValueError("invalid coin id")
+    return os.path.join(data_dir(), "market_" + safe_id + ".json")
+
+
+def load_cache(coin_id):
     try:
-        with open(p, "r", encoding="utf-8") as f:
-            return json.load(f)
+        with open(_cache_path(coin_id), "r", encoding="utf-8") as handle:
+            payload = json.load(handle)
+        if (isinstance(payload, dict) and isinstance(payload.get("summary"), dict)
+                and isinstance(payload.get("candles"), list)):
+            return payload
+    except (OSError, ValueError, TypeError):
+        pass
+    return None
+
+
+def save_cache(coin_id, payload):
+    if not isinstance(payload, dict):
+        raise ValueError("cache payload must be a dictionary")
+    path = _cache_path(coin_id)
+    directory = os.path.dirname(path)
+    fd, temporary = tempfile.mkstemp(prefix=".market_", suffix=".tmp", dir=directory)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            json.dump(payload, handle, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(temporary, path)
     except Exception:
-        return default if default is not None else {}
-
-def save_json(name, data):
-    p = _path(name)
-    os.makedirs(os.path.dirname(p), exist_ok=True)
-    with open(p, "w", encoding="utf-8") as f:
-        json.dump(data, f, ensure_ascii=False, indent=2)
-
-def load_configs():
-    return load_json("configs.json", [])
-
-def save_configs(cfgs):
-    save_json("configs.json", cfgs)
-
-def load_settings():
-    return load_json("settings.json", {
-        "channels": "",
-        "timeout": 5,
-        "auto_check": True,
-        "theme": "dark",
-    })
-
-def save_settings(s):
-    save_json("settings.json", s)
+        try:
+            os.unlink(temporary)
+        except OSError:
+            pass
+        raise

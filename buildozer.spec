@@ -1,31 +1,30 @@
 [app]
 
-# ====== مشخصات برنامه ======
-title = V2Ray Config Finder
-package.name = v2rayfinder
-package.domain = ir.v2rayfinder
+# CryptoScope — Persian cryptocurrency market analysis app.
+title = CryptoScope | تحلیل بازار
+package.name = cryptoscope
+package.domain = com.arena.market
 
 source.dir = .
-source.include_exts = py,png,jpg,kv,atlas,ttf,txt
-source.exclude_dirs = docs, bin, p4a-recipes, .github
+source.include_exts = py,png,jpg,kv,atlas,ttf,txt,json
+source.exclude_dirs = tests,docs,bin,artifacts,.github,__pycache__,p4a-recipes
 
 version = 1.0.0
 
-# ====== نیازمندی‌ها ======
-# urllib + certifi به‌جای requests تا زنجیرهٔ وابستگی کوتاه و بیلد پایدار بماند
+# Runtime dependencies. All market requests use Python's HTTPS stdlib.
 requirements = python3,kivy==2.3.0,certifi,arabic_reshaper==3.0.0,python-bidi==0.6.9,six
 
 orientation = portrait
 fullscreen = 0
 
-# ====== اندروید ======
+# Android
 android.permissions = INTERNET,ACCESS_NETWORK_STATE
 android.api = 33
 android.minapi = 21
 android.archs = arm64-v8a, armeabi-v7a
 android.accept_sdk_license = True
 
-# recipe محلی libffi برای رفع خطای LT_SYS_SYMBOL_USCORE در CI
+# Local libffi recipe keeps Android builds reproducible in CI.
 p4a.local_recipes = ./p4a-recipes
 
 [buildozer]

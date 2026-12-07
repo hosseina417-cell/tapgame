@@ -1,5 +1,8 @@
 .buildozer/
 __pycache__/
-*.pyc
+*.py[cod]
 .kivy/
-arb_store.json
+*.apk
+*.aab
+artifacts/
+bin/
