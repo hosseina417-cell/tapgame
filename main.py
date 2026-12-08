@@ -125,6 +125,17 @@ def format_price(value):
     return "—"
 
 
+def format_signed_price(value):
+    """Format signed indicator values such as MACD without hiding negatives."""
+    try:
+        value = float(value)
+    except (TypeError, ValueError):
+        return "—"
+    if value < 0:
+        return "−" + format_price(abs(value))
+    return format_price(value)
+
+
 def format_usd(value):
     if value is None:
         return "—"
@@ -602,7 +613,7 @@ class CryptoScopeApp(App):
             "rsi": "%.1f" % result["rsi14"] if result.get("rsi14") is not None else "—",
             "sma20": format_price(result.get("sma20")),
             "sma50": format_price(result.get("sma50")),
-            "macd": format_price(result.get("macd_histogram")),
+            "macd": format_signed_price(result.get("macd_histogram")),
             "atr": format_price(result.get("atr14")),
             "volume_ratio": "%.2fx" % result["volume_ratio"] if result.get("volume_ratio") is not None else "—",
             "support": format_price(result.get("support")),

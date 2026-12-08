@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#07111f">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="دیده‌بان بازار رمزارز با نمای تکنیکال و بنیادی؛ فقط اطلاعات عمومی، بدون معامله.">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
+  <link rel="apple-touch-icon" href="./icon-192.png">
+  <link rel="stylesheet" href="./styles.css">
+  <title>دیدبان کریپتو</title>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand-mark" aria-hidden="true">
+        <span></span><span></span><span></span>
+      </div>
+      <div class="brand-copy">
+        <div class="eyebrow">CRYPTO SCOPE</div>
+        <h1>دیدبان کریپتو</h1>
+      </div>
+      <button id="installButton" class="icon-button install-button" type="button" hidden aria-label="نصب برنامه">
+        <span aria-hidden="true">＋</span> نصب
+      </button>
+    </header>
+
+    <section class="selector-panel" aria-label="انتخاب دارایی و بروزرسانی">
+      <label class="select-wrap" for="assetSelect">
+        <span class="select-caption">دارایی</span>
+        <select id="assetSelect" aria-label="انتخاب رمزارز"></select>
+      </label>
+      <button id="refreshButton" class="refresh-button" type="button">
+        <span class="refresh-icon" aria-hidden="true">↻</span><span>بروزرسانی</span>
+      </button>
+    </section>
+
+    <div id="status" class="status-bar" role="status" aria-live="polite">
+      <span class="status-dot"></span><span id="statusText">آمادهٔ دریافت دادهٔ بازار…</span>
+    </div>
+
+    <main id="content" class="content">
+      <section class="panel price-panel">
+        <div class="panel-heading">
+          <div>
+            <span class="section-kicker">نمای کلی</span>
+            <h2 id="coinTitle">بیت‌کوین <span>BTC</span></h2>
+          </div>
+          <div id="sourceTag" class="source-tag">دادهٔ بازار</div>
+        </div>
+        <div id="price" class="current-price">—</div>
+        <div class="metric-row performance-row">
+          <div class="metric-box"><span>تغییر ۲۴ ساعت</span><strong id="change24">—</strong></div>
+          <div class="metric-box"><span>تغییر ۷ روز</span><strong id="change7">—</strong></div>
+          <div class="metric-box"><span>تغییر ۳۰ روز</span><strong id="change30">—</strong></div>
+        </div>
+        <div id="range24" class="range-line">بیشینه / کمینهٔ ۲۴ ساعت: —</div>
+      </section>
+
+      <section class="panel chart-panel">
+        <div class="panel-heading compact-heading">
+          <div>
+            <span class="section-kicker">روند بازار</span>
+            <h2>قیمت پایانی روزانه</h2>
+          </div>
+          <span id="chartCount" class="subtle">—</span>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="priceChart" aria-label="نمودار قیمت پایانی روزانه"></canvas>
+          <div id="chartEmpty" class="chart-empty">پس از دریافت کندل‌ها، نمودار اینجا نمایش داده می‌شود.</div>
+        </div>
+        <div class="chart-legend"><span class="legend-dot"></span> قیمت پایانی · USD</div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-heading compact-heading">
+          <div>
+            <span class="section-kicker">مومنتوم و روند</span>
+            <h2>تحلیل تکنیکال</h2>
+          </div>
+          <span id="biasPill" class="bias-pill neutral">در انتظار داده</span>
+        </div>
+        <p id="scoreLine" class="score-line">امتیاز خام: —</p>
+        <div class="metric-grid">
+          <div class="metric-box"><span>RSI · ۱۴</span><strong id="rsi">—</strong></div>
+          <div class="metric-box"><span>SMA · ۲۰</span><strong id="sma20">—</strong></div>
+          <div class="metric-box"><span>SMA · ۵۰</span><strong id="sma50">—</strong></div>
+          <div class="metric-box"><span>هیستوگرام MACD</span><strong id="macd">—</strong></div>
+          <div class="metric-box"><span>ATR · ۱۴</span><strong id="atr">—</strong></div>
+          <div class="metric-box"><span>حجم نسبی</span><strong id="volumeRatio">—</strong></div>
+          <div class="metric-box"><span>حمایت · ۲۰ کندل</span><strong id="support">—</strong></div>
+          <div class="metric-box"><span>مقاومت · ۲۰ کندل</span><strong id="resistance">—</strong></div>
+        </div>
+        <ul id="technicalNotes" class="notes-list"><li>پس از دریافت داده، شاخص‌ها و محدودیت‌ها اینجا توضیح داده می‌شوند.</li></ul>
+      </section>
+
+      <section class="panel">
+        <div class="panel-heading compact-heading">
+          <div>
+            <span class="section-kicker">اندازه و عرضه</span>
+            <h2>نمای بنیادی عمومی</h2>
+          </div>
+        </div>
+        <div class="metric-grid">
+          <div class="metric-box"><span>رتبهٔ ارزش بازار</span><strong id="rank">—</strong></div>
+          <div class="metric-box"><span>ارزش بازار</span><strong id="marketCap">—</strong></div>
+          <div class="metric-box"><span>حجم ۲۴ ساعت</span><strong id="volume">—</strong></div>
+          <div class="metric-box"><span>حجم / ارزش بازار</span><strong id="volumeCap">—</strong></div>
+          <div class="metric-box"><span>عرضهٔ در گردش</span><strong id="circulating">—</strong></div>
+          <div class="metric-box"><span>درصد از سقف عرضه</span><strong id="circulatingMax">—</strong></div>
+          <div class="metric-box"><span>ارزش رقیق‌شده (FDV)</span><strong id="fdv">—</strong></div>
+          <div class="metric-box"><span>عرضهٔ کل</span><strong id="totalSupply">—</strong></div>
+        </div>
+        <ul id="fundamentalNotes" class="notes-list"><li>این بخش به داده‌های عمومی عرضه و ارزش بازار محدود است؛ ارزیابی کامل پروژه نیست.</li></ul>
+      </section>
+
+      <section class="panel about-panel">
+        <div class="panel-heading compact-heading"><div><span class="section-kicker">شفافیت</span><h2>منابع و محدودیت‌ها</h2></div></div>
+        <p>قیمت و دادهٔ بنیادی از API عمومی CoinGecko و تیکر Binance؛ کندل‌های روزانه از Binance Spot و در صورت نیاز CoinGecko دریافت می‌شوند. نام منبع و زمان دریافت بالای صفحه نمایش داده می‌شود.</p>
+        <p>تحلیل بنیادی به رتبه، ارزش بازار، حجم و عرضه محدود است. تیم، درآمد، امنیت قرارداد، فعالیت آن‌چین و برنامهٔ آزادسازی توکن بررسی نمی‌شود.</p>
+        <p class="warning-text">اندیکاتورها ابزار توصیفی‌اند، نه احتمال موفقیت یا توصیهٔ خریدوفروش. دادهٔ عمومی ممکن است ناقص یا با تأخیر باشد؛ بازار رمزارز پرریسک است.</p>
+      </section>
+    </main>
+    <footer class="footer">فقط‌خواندنی · بدون کیف پول، کلید API یا ثبت سفارش<br>برای نصب روی گوشی: منوی Chrome ← «نصب برنامه» یا «افزودن به صفحهٔ اصلی»</footer>
+  </div>
+  <script src="./app.js" defer></script>
+</body>
+</html>

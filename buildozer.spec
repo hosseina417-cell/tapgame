@@ -7,7 +7,7 @@ package.domain = com.arena.market
 
 source.dir = .
 source.include_exts = py,png,jpg,kv,atlas,ttf,txt,json
-source.exclude_dirs = tests,docs,bin,artifacts,.github,__pycache__,p4a-recipes
+source.exclude_dirs = tests,docs,web,bin,artifacts,.github,__pycache__,p4a-recipes
 
 version = 1.0.0
 
