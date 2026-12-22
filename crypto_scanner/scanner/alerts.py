@@ -7,7 +7,7 @@ from urllib.parse import urlencode
 from urllib.request import urlopen
 
 from . import DISCLAIMER
-from .output import price
+from .output import closed_line, price
 
 log = logging.getLogger(__name__)
 
@@ -24,13 +24,16 @@ def load_secrets(path):
                 os.environ.setdefault(key.strip(), value.strip().strip('"').strip("'"))
 
 
-def message(signals):
+def message(signals, closed=()):
     lines = []
     for s in signals[:10]:
         lines.append("%s %s | امتیاز %d | %s\nورود %s | حد ضرر %s | حد سود %s | R:R 1:%.2f\n%s" % (
             "خرید" if s["side"] == "BUY" else "فروش", s["symbol"], s["score"], s["timeframe"],
             price(s["entry"]), price(s["stop_loss"]), price(s["take_profit"]),
             s["risk_reward"], "، ".join(s["reasons"])))
+        if s.get("warnings"):
+            lines[-1] += "\nهشدار: " + "، ".join(s["warnings"])
+    lines += [closed_line(s) for s in list(closed)[:10]]
     return "\n\n".join(lines) + "\n\n" + DISCLAIMER
 
 
@@ -47,10 +50,17 @@ def send_telegram(token, chat_id, text):
         return False
 
 
+def send_text(text, env=None):
+    """پیام متنی به تلگرام؛ False اگر تنظیم نشده یا ناموفق باشد."""
+    env = os.environ if env is None else env
+    token, chat = env.get("TELEGRAM_BOT_TOKEN"), env.get("TELEGRAM_CHAT_ID")
+    return bool(token and chat) and send_telegram(token, chat, text)
+
+
 def send_email(env, text):
     try:
         msg = EmailMessage()
-        msg["Subject"] = "Crypto Scanner signals"
+        msg["Subject"] = "Crypto Scanner"
         msg["From"] = env["SMTP_USER"]
         msg["To"] = env["EMAIL_TO"]
         msg.set_content(text)
@@ -65,11 +75,11 @@ def send_email(env, text):
         return False
 
 
-def notify(cfg, signals, env=None):
+def notify(cfg, signals, env=None, closed=()):
     env = os.environ if env is None else env
-    if not signals:
+    if not signals and not closed:
         return
-    text = message(signals)
+    text = message(signals, closed)
     if cfg["alerts"]["telegram"]:
         token, chat = env.get("TELEGRAM_BOT_TOKEN"), env.get("TELEGRAM_CHAT_ID")
         if token and chat:

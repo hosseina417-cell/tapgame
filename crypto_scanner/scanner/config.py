@@ -19,7 +19,7 @@ DEFAULTS = {
     "scan_interval_seconds": 300,
     "candles": 300,
     "providers": ["binance", "coinbase", "kraken"],
-    "min_score": 50,
+    "min_score": 70,
     "max_workers": 4,
     "network": {"timeout": 12, "retries": 3, "backoff": 1.5},
     "indicators": {
@@ -34,6 +34,7 @@ DEFAULTS = {
         "lookback_bars": 3,
         "volume_multiplier": 1.2,
         "require_volume_confirmation": False,
+        "disabled_rules": [],
         "weights": {
             "ema_cross": 30, "macd_cross": 25, "rsi_exit": 25, "bb_reentry": 20,
             "volume": 20, "trend": 10, "momentum": 5,
@@ -44,7 +45,15 @@ DEFAULTS = {
         "atr_sl_mult": 1.5, "atr_tp_mult": 3.0,
         "sl_percent": 3.0, "tp_percent": 6.0,
         "min_rr": 1.5,
+        "max_total_risk_percent": 3.0,
+        "max_drift_r": 0.5,
         "capital": 1000.0, "risk_per_trade_percent": 1.0,
+    },
+    "filters": {
+        # penalty=100 یعنی حذف کامل سیگنال خلاف جهت
+        "higher_timeframe": {"enabled": True, "ema_period": 50, "penalty": 15},
+        "btc_regime": {"enabled": True, "ema_period": 50, "penalty": 15},
+        "adx": {"enabled": False, "period": 14, "min": 20, "penalty": 10},
     },
     "fundamentals": {
         "enabled": True,
@@ -129,6 +138,12 @@ def validate(cfg):
     _require(cfg["providers"] and all(p in PROVIDERS for p in cfg["providers"]),
              "منبع داده نامعتبر است")
     _require(0 <= cfg["min_score"] <= 100, "آستانه امتیاز باید بین ۰ تا ۱۰۰ باشد")
+    for name, item in cfg["filters"].items():
+        _require(item["penalty"] >= 0, "filters.%s.penalty منفی نباشد" % name)
+        period = item.get("ema_period", item.get("period"))
+        _require(isinstance(period, int) and 2 <= period <= 200, "دوره فیلتر %s بین ۲ تا ۲۰۰" % name)
+    _require(all(r in ("ema_cross", "macd_cross", "rsi_exit", "bb_reentry")
+                 for r in cfg["signals"]["disabled_rules"]), "disabled_rules نامعتبر")
     ind = cfg["indicators"]
     for key, value in ind.items():
         if key in ("rsi_oversold", "rsi_overbought", "bb_std"):
@@ -144,7 +159,7 @@ def validate(cfg):
     risk = cfg["risk"]
     _require(risk["mode"] in ("atr", "percent"), "risk.mode باید atr یا percent باشد")
     for key in ("atr_sl_mult", "atr_tp_mult", "sl_percent", "tp_percent", "capital",
-                "risk_per_trade_percent"):
+                "risk_per_trade_percent", "max_total_risk_percent", "max_drift_r"):
         _require(risk[key] > 0, "risk.%s باید مثبت باشد" % key)
     _require(risk["sl_percent"] < 100 and risk["tp_percent"] < 100, "درصد حد ضرر/سود باید کمتر از ۱۰۰ باشد")
     _require(cfg["signals"]["lookback_bars"] >= 1, "lookback_bars حداقل ۱ است")

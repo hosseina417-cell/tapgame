@@ -11,10 +11,12 @@ from .fundamentals import Fundamentals, adjust
 
 log = logging.getLogger(__name__)
 
+HIGHER = {"15m": "1h", "1h": "4h", "4h": "1d", "1d": None}
 
-def analyze(symbol, candles, source, cfg, fundamental=None):
+
+def analyze(symbol, candles, source, cfg, fundamental=None, context=None, price=None):
     """تحلیل یک ارز. خروجی همیشه یک ردیف است؛ signal ممکن است None باشد."""
-    ind = indicators.compute(candles, cfg["indicators"])
+    ind = indicators.compute(candles, cfg["indicators"], cfg["filters"]["adx"]["period"])
     i = len(candles) - 1
     row = {
         "symbol": symbol, "source": source, "timeframe": cfg["timeframe"],
@@ -25,7 +27,7 @@ def analyze(symbol, candles, source, cfg, fundamental=None):
     if ind["sma_trend"][i] is None:
         row["note"] = "تاریخچه کافی نیست (%d کندل)" % len(candles)
         return row
-    result = signals.evaluate(ind, i, cfg)
+    result = signals.evaluate(ind, i, cfg, context)
     if not result:
         return row
     delta, notes = adjust(fundamental, result["side"])
@@ -48,10 +50,14 @@ def analyze(symbol, candles, source, cfg, fundamental=None):
         "candle_time": candles[i].time,
         "candle_close_time": candles[i].time + TIMEFRAMES[cfg["timeframe"]],
         "reasons": result["reasons"] + notes, "warnings": result["warnings"],
-        "rsi": ind["rsi"][i], "atr": ind["atr"][i],
+        "rsi": ind["rsi"][i], "atr": ind["atr"][i], "rules": result["rules"],
+        "current_price": price, "drift_r": None, "stale": None,
     }
     signal.update(lv)
     signal.update(risk.position_size(lv["entry"], lv["stop_loss"], cfg["risk"]))
+    if price:
+        signal["drift_r"] = risk.freshness(signal, price)
+        signal["stale"] = risk.stale_reason(signal, price, cfg["risk"])
     row["signal"] = signal
     return row
 
@@ -67,17 +73,58 @@ class Scanner:
         return self.market.candles(symbol, self.cfg["quote"], self.cfg["timeframe"],
                                    limit or self.cfg["candles"])
 
+    def _trend(self, symbol, name, base_candles):
+        """سری روند برای فیلترها روی تایم‌فریم بالاتر (برای 1d همان تایم‌فریم)."""
+        cfg = self.cfg
+        period = cfg["filters"][name]["ema_period"]
+        timeframe = HIGHER[cfg["timeframe"]]
+        if not timeframe:
+            if name == "higher_timeframe":
+                return None
+            if base_candles is None:
+                base_candles = self.fetch(symbol)[0]
+            return indicators.trend_series(base_candles, TIMEFRAMES[cfg["timeframe"]], period)
+        candles = self.market.candles(symbol, cfg["quote"], timeframe, period + 150)[0]
+        return indicators.trend_series(candles, TIMEFRAMES[timeframe], period)
+
     def scan_once(self, progress=None, stop=None):
         cfg = self.cfg
         symbols = cfg["symbols"]
+        step = TIMEFRAMES[cfg["timeframe"]]
         extra = self.fundamentals.fetch(symbols)
-        rows, errors, candle_map = [], {}, {}
+        rows, errors, candle_map, forming = [], {}, {}, {}
+        btc = None
+        if cfg["filters"]["btc_regime"]["enabled"]:
+            try:
+                btc = self._trend("BTC", "btc_regime", None)
+            except Exception as exc:
+                log.warning("روند BTC در دسترس نیست: %s", exc)
 
         def work(symbol):
             if stop is not None and stop.is_set():
                 return None
             candles, source = self.fetch(symbol)
-            return candles, analyze(symbol, candles, source, cfg, extra.get(symbol))
+            live = self.market.forming.get((symbol, cfg["timeframe"]))
+            close_time = candles[-1].time + step
+            context = {"higher": None, "btc": None}
+            missing = []
+            if cfg["filters"]["higher_timeframe"]["enabled"] and HIGHER[cfg["timeframe"]]:
+                try:
+                    series = self._trend(symbol, "higher_timeframe", candles)
+                    context["higher"] = indicators.trend_at(series, close_time)
+                except Exception as exc:
+                    log.warning("تایم‌فریم بالاتر %s: %s", symbol, exc)
+                if context["higher"] is None:
+                    missing.append("تأیید تایم‌فریم بالاتر در دسترس نبود")
+            if cfg["filters"]["btc_regime"]["enabled"] and symbol != "BTC":
+                context["btc"] = indicators.trend_at(btc, close_time)
+                if context["btc"] is None:
+                    missing.append("روند BTC در دسترس نبود")
+            row = analyze(symbol, candles, source, cfg, extra.get(symbol), context,
+                          live.close if live else None)
+            if row["signal"]:
+                row["signal"]["warnings"] += missing
+            return candles, live, row
 
         with ThreadPoolExecutor(max_workers=max(1, cfg["max_workers"])) as pool:
             jobs = {pool.submit(work, s): s for s in symbols}
@@ -86,17 +133,37 @@ class Scanner:
                 try:
                     out = job.result()
                     if out:
-                        candle_map[symbol], row = out
+                        candle_map[symbol], live, row = out
+                        if live:
+                            forming[symbol] = live
                         rows.append(row)
                 except Exception as exc:
                     errors[symbol] = str(exc)
                     log.error("اسکن %s ناموفق: %s", symbol, exc)
                 if progress:
                     progress(done, len(symbols), symbol)
-        rows.sort(key=lambda r: (r["signal"] is not None, r["score"]), reverse=True)
+        rows.sort(key=lambda r: (r["signal"] is not None and not r["signal"]["stale"],
+                                 r["signal"] is not None, r["score"]), reverse=True)
         return {
             "time": int(time.time()), "timeframe": cfg["timeframe"],
             "rows": rows, "signals": [r["signal"] for r in rows if r["signal"]],
-            "errors": errors, "candles": candle_map,
+            "errors": errors, "candles": candle_map, "forming": forming,
             "fundamentals_error": self.fundamentals.error,
         }
+
+
+def process(cfg, result, journal):
+    """سقف ریسک، ثبت سیگنال‌های قابل اقدام و پیگیری نتیجه. (جدیدها، بسته‌شده‌ها)"""
+    taken_risk, taken_notional = journal.exposure(cfg["risk"]["capital"])
+    taken = journal.taken_open()
+    for s in result["signals"]:
+        if s["id"] in taken:  # حجم معامله‌ای که وارد شده‌اید دوباره محاسبه نمی‌شود
+            s.update({k: taken[s["id"]].get(k, 0.0) for k in ("quantity", "notional", "max_loss")})
+    risk.allocate([s for s in result["signals"] if s["id"] not in taken],
+                  taken_risk, taken_notional, cfg["risk"])
+    new = journal.add([s for s in result["signals"] if not s["stale"]])
+    bt = cfg["backtest"]
+    closed = journal.update(result["candles"], cfg["timeframe"], result["forming"],
+                            bt["fee_percent"] + bt["slippage_percent"])
+    journal.save()
+    return new, closed

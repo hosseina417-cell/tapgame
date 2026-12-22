@@ -90,7 +90,48 @@ def atr(highs, lows, closes, period=14):
     return _wilder(tr, period, 1)
 
 
-def compute(candles, params):
+def adx(highs, lows, closes, period=14):
+    """ADX به روش Wilder (قدرت روند، بدون جهت)."""
+    n = len(closes)
+    tr, plus, minus = [0.0] * n, [0.0] * n, [0.0] * n
+    for i in range(1, n):
+        up, down = highs[i] - highs[i - 1], lows[i - 1] - lows[i]
+        plus[i] = up if up > down and up > 0 else 0.0
+        minus[i] = down if down > up and down > 0 else 0.0
+        tr[i] = max(highs[i] - lows[i], abs(highs[i] - closes[i - 1]),
+                    abs(lows[i] - closes[i - 1]))
+    str_, sp, sm = (_wilder(x, period, 1) for x in (tr, plus, minus))
+    dx = [0.0] * n
+    for i in range(n):
+        if str_[i] is None:
+            continue
+        total = sp[i] + sm[i]
+        dx[i] = 100.0 * abs(sp[i] - sm[i]) / total if total else 0.0
+    return _wilder(dx, period, period)
+
+
+def trend_series(candles, step, period):
+    """جهت روند هر کندل (+1 بالای EMA، -1 زیر آن) به همراه زمان بسته‌شدن آن."""
+    line = ema([c.close for c in candles], period)
+    return [(c.time + step, 1 if c.close > v else -1)
+            for c, v in zip(candles, line) if v is not None]
+
+
+def trend_at(series, close_time):
+    """جهت آخرین کندلی که تا close_time بسته شده (بدون نگاه به آینده) یا None."""
+    if not series:
+        return None
+    lo, hi = 0, len(series)
+    while lo < hi:
+        mid = (lo + hi) // 2
+        if series[mid][0] <= close_time:
+            lo = mid + 1
+        else:
+            hi = mid
+    return series[lo - 1][1] if lo else None
+
+
+def compute(candles, params, adx_period=14):
     """همه شاخص‌ها را یک‌جا محاسبه می‌کند."""
     closes = [c.close for c in candles]
     highs = [c.high for c in candles]
@@ -112,4 +153,5 @@ def compute(candles, params):
         "bb_mid": mid, "bb_upper": upper, "bb_lower": lower,
         "atr": atr(highs, lows, closes, params["atr_period"]),
         "volume_avg": vol_avg,
+        "adx": adx(highs, lows, closes, adx_period),
     }

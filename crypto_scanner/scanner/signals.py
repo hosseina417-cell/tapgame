@@ -38,8 +38,13 @@ def evaluate_side(ind, i, cfg, side):
     reasons, warnings, trigger_bars = [], [], []
     score = 0
 
+    rules = []
+
     def add(key, bar, text):
         nonlocal score
+        if key in s["disabled_rules"]:
+            return
+        rules.append(key)
         score += w[key]
         trigger_bars.append(bar)
         reasons.append("%s (+%d)" % (text, w[key]))
@@ -101,10 +106,32 @@ def evaluate_side(ind, i, cfg, side):
         warnings.append("RSI در ناحیه اشباعِ مخالف است (-10)")
 
     return {"side": side, "score": max(0, min(100, score)),
-            "reasons": reasons, "warnings": warnings}
+            "reasons": reasons, "warnings": warnings, "rules": rules}
 
 
-def evaluate(ind, i, cfg):
+def apply_filters(result, ind, i, cfg, context):
+    """تأیید تایم‌فریم بالاتر، وضعیت BTC و قدرت روند (ADX)."""
+    f, d = cfg["filters"], 1 if result["side"] == BUY else -1
+    score = result["score"]
+    for key, name, label in (("higher", "higher_timeframe", "روند تایم‌فریم بالاتر"),
+                             ("btc", "btc_regime", "روند بیت‌کوین")):
+        direction = (context or {}).get(key)
+        if not f[name]["enabled"] or direction is None:
+            continue
+        if direction == d:
+            result["reasons"].append("همسو با %s" % label)
+        else:
+            score -= f[name]["penalty"]
+            result["warnings"].append("خلاف %s (-%d)" % (label, f[name]["penalty"]))
+    strength = ind["adx"][i] if f["adx"]["enabled"] else None
+    if strength is not None and strength < f["adx"]["min"]:
+        score -= f["adx"]["penalty"]
+        result["warnings"].append("بازار کم‌روند، ADX %.0f (-%d)" % (strength, f["adx"]["penalty"]))
+    result["score"] = max(0, score)
+    return result
+
+
+def evaluate(ind, i, cfg, context=None):
     """بهترین سمت در کندل i یا None. سیگنال‌های متناقض امتیاز را کم می‌کنند."""
     if i < 1:
         return None
@@ -119,4 +146,4 @@ def evaluate(ind, i, cfg):
             return None
         best["score"] = max(0, best["score"] - penalty)
         best["warnings"].append("سیگنال مخالف هم وجود دارد (-%d)" % penalty)
-    return best
+    return apply_filters(best, ind, i, cfg, context)

@@ -221,6 +221,7 @@ class MarketData:
         self.clock = clock
         classes = {p.name: p for p in (BinanceProvider, CoinbaseProvider, KrakenProvider)}
         self.providers = [classes[name](self.http) for name in cfg["providers"]]
+        self.forming = {}  # (نماد، تایم‌فریم) -> کندل در حال تشکیل (فقط برای قیمت لحظه‌ای)
 
     def candles(self, base, quote, timeframe, limit):
         """برمی‌گرداند (کندل‌های بسته‌شده، نام منبع)."""
@@ -235,6 +236,11 @@ class MarketData:
                     raise DataError("داده‌ای برنگشت")
                 if now - closed[-1].time > 3 * step:
                     raise DataError("داده قدیمی است (نماد متوقف شده؟)")
+                live = [c for c in raw if c.time + step > now]
+                if live:
+                    self.forming[(base, timeframe)] = live[-1]
+                else:
+                    self.forming.pop((base, timeframe), None)
                 return closed, provider.name
             except Exception as exc:  # یک منبع خراب نباید اسکن را متوقف کند
                 errors.append("%s: %s" % (provider.name, exc))

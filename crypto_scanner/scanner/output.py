@@ -37,11 +37,16 @@ def render(result):
     if result["signals"]:
         rows = [[s["symbol"], s["side"], s["score"], price(s["entry"]), price(s["stop_loss"]),
                  price(s["take_profit"]), "1:%.2f" % s["risk_reward"], price(s["quantity"]),
-                 s["source"]] for s in result["signals"]]
+                 "MISSED" if s["stale"] else "OK", s["source"]] for s in result["signals"]]
         out.append(table(["SYMBOL", "SIDE", "SCORE", "ENTRY", "STOP", "TAKE", "R:R", "QTY",
-                          "SOURCE"], rows))
+                          "STATE", "SOURCE"], rows))
         for s in result["signals"]:
             out.append("%s %s (امتیاز %d):" % (s["symbol"], s["side"], s["score"]))
+            if s["current_price"]:
+                out.append("   قیمت فعلی %s" % price(s["current_price"]))
+            if s["stale"]:
+                out.append("   ✗ از دست رفته؛ وارد نشوید: " + s["stale"])
+            out.append("   id: " + s["id"])
             out += ["   - " + r for r in s["reasons"]]
             out += ["   ! " + w for w in s["warnings"]]
     else:
@@ -52,6 +57,46 @@ def render(result):
         out.append(result["fundamentals_error"])
     out.append(DISCLAIMER)
     return "\n".join(out)
+
+
+STATUS = {"tp": "حد سود", "sl": "حد ضرر", "expired": "منقضی"}
+
+
+def closed_line(s):
+    result = "?" if s["result_percent"] is None else "%+.2f%%" % s["result_percent"]
+    return "%s %s: %s | نتیجه خالص %s%s" % (
+        s["symbol"], s["side"], STATUS.get(s["status"], s["status"]), result,
+        " (وارد شده بودید)" if s.get("taken") else "")
+
+
+def render_closed(closed):
+    return "\n".join(["بسته‌شده‌ها:"] + ["  " + closed_line(s) for s in closed])
+
+
+def render_open(items):
+    rows = [["*" if s.get("taken") else "", s["id"], price(s["entry"]), price(s["stop_loss"]),
+             price(s["take_profit"])] for s in items if s["status"] == "open"]
+    if not rows:
+        return "معامله بازی نیست."
+    return table(["TAKEN", "ID", "ENTRY", "STOP", "TAKE"], rows)
+
+
+def render_report(report):
+    def cells(name, x):
+        return [name, x["trades"], x["win_rate"], x["avg_r"],
+                "-" if x["profit_factor"] is None else x["profit_factor"]]
+    periods = [cells(n, report["periods"][n]) +
+               [report["periods"][n]["total_return_percent"],
+                report["periods"][n]["max_drawdown_percent"]] for n in ("all", "before", "after")]
+    rules = [cells("%s / %s" % (period, rule), stats)
+             for period in ("before", "after") for rule, stats in report["rules"][period].items()]
+    head = ["TRADES", "WIN%", "AVG_R", "PF"]
+    return "\n".join([
+        "نقطه تقسیم دو دوره: " + stamp(report["split"]),
+        table(["PERIOD"] + head + ["RETURN%", "MAXDD%"], periods),
+        table(["PERIOD / RULE"] + head, rules),
+        "AVG_R منفی یعنی پس از کارمزد زیان‌ده. فقط دوره after برای قضاوت درباره تنظیماتی که "
+        "با دوره before انتخاب شده‌اند معتبر است.", DISCLAIMER])
 
 
 def write_csv(path, signals, logged_at):

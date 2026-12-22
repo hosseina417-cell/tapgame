@@ -1,4 +1,4 @@
-/* رابط کاربری اپ. اسکن فقط تا وقتی برنامه باز است انجام می‌شود. */
+/* رابط کاربری اپ. اسکن تا وقتی برنامه باز است (یا پایش پس‌زمینه روشن است) انجام می‌شود. */
 (function () {
   "use strict";
   var C = window.Core, N = window.Native;
@@ -17,7 +17,13 @@
       N.httpGet(id, url, apiKey);
     });
   }
-  var get = C.createClient(transport);
+  var sleepers = {};
+  window.onWake = function (id) { var f = sleepers[id]; delete sleepers[id]; if (f) f(); };
+  function nativeSleep(ms) {
+    return new Promise(function (done) { var id = "s" + (++seq); sleepers[id] = done; N.sleep(id, Math.ceil(ms)); });
+  }
+  var get = C.createClient(transport, { sleep: nativeSleep });
+  var LOSS_NOTE = "در سنجش تاریخی ۲۰ ارز، این قوانین در دوره ۲۰۲۴ تا ۲۰۲۶ پس از کارمزد زیان‌ده بودند. سیگنال‌ها را توصیه خرید ندانید.";
 
   /* ---------- ذخیره‌سازی ---------- */
   function load(key, fallback) {
@@ -72,7 +78,7 @@
   }
   function csv(limit) {
     var cols = ["id", "symbol", "side", "score", "timeframe", "source", "candle_close_time", "entry", "stop_loss",
-      "take_profit", "risk_reward", "quantity", "status", "exit_price", "result_percent", "reasons", "warnings"];
+      "take_profit", "risk_reward", "quantity", "taken", "status", "exit_price", "result_percent", "reasons", "warnings"];
     function cell(v) {
       if (v === null || v === undefined) return "";
       if (Array.isArray(v)) v = v.join(" | ");
@@ -99,15 +105,19 @@
     if (busy) return;
     busy = true;
     var conf = cfg, gen = generation, rows = [], errors = {}, candleMap = {}, done = 0;
-    var queue = conf.symbols.slice();
+    var queue = conf.symbols.slice(), forming = {};
     setStatus("در حال اسکن...");
-    fundamentals(conf).then(function (f) {
+    var btc = conf.filters.btc_regime.enabled ?
+      C.fetchTrend(get, conf, "BTC", "btc_regime").catch(function () { return null; }) : Promise.resolve(null);
+    Promise.all([fundamentals(conf), btc]).then(function (pre) {
+      var f = pre[0];
       function worker() {
         var symbol = queue.shift();
         if (!symbol || gen !== generation) return Promise.resolve();
-        return C.fetchCandles(get, conf, symbol, conf.candles).then(function (r) {
+        return C.scanSymbol(get, conf, symbol, f[0][symbol], pre[1]).then(function (r) {
           candleMap[symbol] = r.candles;
-          rows.push(C.analyze(symbol, r.candles, r.source, conf, f[0][symbol]));
+          if (r.forming) forming[symbol] = r.forming;
+          rows.push(r.row);
         }).catch(function (e) { errors[symbol] = e.message; }).then(function () {
           done++;
           setStatus("در حال اسکن " + done + " از " + conf.symbols.length);
@@ -118,10 +128,11 @@
       for (var i = 0; i < conf.max_workers; i++) workers.push(worker());
       return Promise.all(workers).then(function () {
         if (gen !== generation) return; // تنظیمات در حین اسکن عوض شده
-        rows.sort(function (a, b) { return (!!b.signal - !!a.signal) || (b.score - a.score); });
+        function rank(r) { return r.signal ? (r.signal.stale ? 1 : 2) : 0; }
+        rows.sort(function (a, b) { return (rank(b) - rank(a)) || (b.score - a.score); });
         finish(conf, { time: Math.floor(Date.now() / 1000), rows: rows, errors: errors,
           signals: rows.filter(function (r) { return r.signal; }).map(function (r) { return r.signal; }),
-          fundError: f[1] }, candleMap);
+          fundError: f[1] }, candleMap, forming);
       });
     }).then(function () { return null; }, function (e) { return e; }).then(function (error) {
       busy = false;
@@ -129,35 +140,63 @@
       if (error) { setStatus("خطا: " + error.message); console.error(error); } else tick();
     });
   }
-  function finish(conf, res, candleMap) {
+  function openTaken() {
+    var map = {};
+    journal.forEach(function (s) { if (s.taken && s.status === "open") map[s.id] = s; });
+    return map;
+  }
+  function finish(conf, res, candleMap, forming) {
     result = res;
     result.candles = candleMap;
+    var taken = openTaken(), risk = 0, notional = 0;
+    Object.keys(taken).forEach(function (id) { risk += taken[id].max_loss || 0; notional += taken[id].notional || 0; });
+    res.signals.forEach(function (s) {
+      var t = taken[s.id];
+      if (t) { s.quantity = t.quantity; s.notional = t.notional; s.max_loss = t.max_loss; }
+    });
+    C.allocate(res.signals.filter(function (s) { return !taken[s.id]; }),
+      risk / conf.risk.capital * 100, notional, conf.risk);
     var known = {};
     journal.forEach(function (s) { known[s.id] = true; });
-    var fresh = res.signals.filter(function (s) { return !known[s.id]; });
+    var fresh = res.signals.filter(function (s) { return !s.stale && !known[s.id]; });
     fresh.forEach(function (s) {
-      journal.push(Object.assign({ status: "open", exit_price: null, result_percent: null }, s));
+      journal.push(Object.assign({ status: "open", exit_price: null, result_percent: null, taken: false }, s));
     });
     journal = journal.slice(-500);
+    var closed = [];
     journal.forEach(function (s) {
       var candles = candleMap[s.symbol];
-      if (s.status === "open" && candles && s.timeframe === conf.timeframe)
-        C.resolve(s, candles, conf.backtest.max_holding_bars);
+      if (s.status === "open" && candles && s.timeframe === conf.timeframe) {
+        C.resolve(s, candles, conf.backtest.max_holding_bars, forming[s.symbol],
+          conf.backtest.fee_percent + conf.backtest.slippage_percent);
+        if (s.status !== "open") closed.push(s);
+      }
     });
     store("journal", journal);
     var log = load("scanlog", []);
     log.push({ time: res.time, timeframe: conf.timeframe, signals: res.signals.map(function (s) { return s.id; }),
       errors: Object.keys(res.errors) });
     store("scanlog", log.slice(-200));
-    if (fresh.length) alertUser(fresh);
+    alertUser(fresh, closed);
+    var ok = res.rows.length;
+    N.serviceStatus("آخرین اسکن " + new Date().toTimeString().slice(0, 5) + (ok ?
+      " | " + res.signals.filter(function (s) { return !s.stale; }).length + " سیگنال فعال" : " | دریافت داده ناموفق"));
     // تنظیمات و بک‌تست بازسازی نمی‌شوند تا ورودی کاربر پاک نشود
     if (tab === "signals" || tab === "market" || tab === "journal") show(tab, true);
   }
-  function alertUser(list) {
-    var line = list.slice(0, 5).map(function (s) { return sideName(s.side) + " " + s.symbol + " (" + s.score + ")"; });
-    N.notifyUser("سیگنال جدید (آموزشی)", line.join("، "));
+  var STATUS = { open: "باز", tp: "حد سود", sl: "حد ضرر", expired: "منقضی" };
+  function percent(v) { return v === null || v === undefined ? "?" : (v > 0 ? "+" : "") + v + "%"; }
+  function alertUser(fresh, closed) {
+    if (!fresh.length && !closed.length) return;
+    function closedLine(s) {
+      return s.symbol + ": " + STATUS[s.status] + " " + percent(s.result_percent) + (s.taken ? " (وارد شده بودید)" : "");
+    }
+    if (fresh.length) N.notifyUser("سیگنال جدید (آموزشی)", fresh.slice(0, 5).map(function (s) {
+      return sideName(s.side) + " " + s.symbol + " (" + s.score + ")";
+    }).join("، "));
+    if (closed.length) N.notifyUser("سیگنال بسته شد", closed.slice(0, 5).map(closedLine).join("، "));
     if (secrets.telegramToken && secrets.telegramChat) {
-      var text = list.slice(0, 5).map(message).join("\n\n").slice(0, 3500);
+      var text = fresh.slice(0, 5).map(message).concat(closed.slice(0, 5).map(closedLine)).join("\n\n").slice(0, 3500);
       transport("https://api.telegram.org/bot" + encodeURIComponent(secrets.telegramToken).replace(/%3A/g, ":") +
         "/sendMessage?chat_id=" + encodeURIComponent(secrets.telegramChat) + "&text=" + encodeURIComponent(text), "")
         .then(function (r) { if (r.status !== 200) setStatus("ارسال تلگرام ناموفق بود"); });
@@ -210,7 +249,10 @@
     var card = el('<div class="card ' + cls(s.side) + '"><div class="title"><span><span class="side">' + sideName(s.side) +
       "</span> " + esc(s.symbol) + "</span><span>" + ltr(s.score + "/100") + '</span></div><div class="score"><i style="width:' +
       s.score + '%"></i></div>' + levelsGrid(s) + '<div class="muted">ریسک به ریوارد ' + ltr("1:" + s.risk_reward.toFixed(2)) +
-      " | " + esc(s.reasons.map(function (r) { return r.split(" (+")[0]; }).join("، ")) + "</div></div>");
+      " | " + esc(s.reasons.map(function (r) { return r.split(" (+")[0]; }).join("، ")) + "</div>" +
+      (s.current_price ? '<div class="muted">قیمت فعلی ' + ltr(price(s.current_price)) + "</div>" : "") +
+      (s.stale ? '<div class="bad">✗ از دست رفته؛ وارد نشوید: ' + esc(s.stale) + "</div>" : "") +
+      (s.quantity === 0 && !s.stale ? '<div class="warn">سقف ریسک کل پر است</div>' : "") + "</div>");
     card.onclick = function () { showSignal(s); };
     return card;
   }
@@ -225,10 +267,67 @@
       "<br>ارزش: " + ltr("$" + s.notional.toFixed(2)) + " | حداکثر ضرر تقریبی: " + ltr("$" + s.max_loss.toFixed(2)) + "</div>" +
       "<h3>دلایل سیگنال</h3>" + list(s.reasons) + (s.warnings.length ? "<h3>هشدارها</h3>" + list(s.warnings) : "") +
       (s.side === "SELL" ? '<div class="warn">در بازار اسپات، «فروش» یعنی خروج از دارایی؛ فروش استقراضی ریسک بسیار بیشتری دارد.</div>' : "") +
-      '<div class="row" style="margin-top:10px"><button id="copy">کپی</button><button id="share">اشتراک‌گذاری</button></div></div>');
+      (s.current_price ? "<div>قیمت در آخرین اسکن: " + ltr(price(s.current_price)) + "</div>" : "") +
+      (s.stale ? '<div class="bad">از دست رفته؛ وارد نشوید: ' + esc(s.stale) + "</div>" : "") +
+      '<div class="row" style="margin-top:10px"><button id="taken" class="primary" hidden></button></div>' +
+      '<div class="row"><button id="copy">کپی</button><button id="share">اشتراک‌گذاری</button></div></div>');
+    var entry = journal.filter(function (x) { return x.id === s.id; })[0];
+    var button = node.querySelector("#taken");
+    if (entry && entry.status === "open") {
+      button.hidden = false;
+      var label = function () { button.textContent = entry.taken ? "لغو «وارد شده‌ام»" : "وارد این معامله شده‌ام"; };
+      label();
+      button.onclick = function () {
+        entry.taken = !entry.taken;
+        store("journal", journal);
+        label();
+        if (tab === "journal") show(tab, true);
+      };
+    }
     node.querySelector("#copy").onclick = function () { N.copy(message(s)); this.textContent = "کپی شد"; };
     node.querySelector("#share").onclick = function () { N.share(message(s)); };
     openModal(node);
+  }
+
+  /* کندل‌های تاریخی؛ null یعنی در دسترس نبود (فیلتر مربوط اعمال نمی‌شود) */
+  function history(conf, symbol, timeframe) {
+    return C.fetchCandles(get, Object.assign({}, conf, { timeframe: timeframe }), symbol, conf.backtest.bars)
+      .then(function (r) { return r.candles; }, function () { return null; });
+  }
+  function groupTest(button, out) {
+    var conf = cfg, higher = C.HIGHER[conf.timeframe], trades = [], queue = conf.symbols.slice(), failed = [];
+    button.disabled = true;
+    history(conf, "BTC", higher || conf.timeframe).then(function (btc) {
+      function next() {
+        var symbol = queue.shift();
+        if (!symbol) return Promise.resolve();
+        out.textContent = "در حال سنجش " + symbol + " (" + (conf.symbols.length - queue.length) + " از " + conf.symbols.length + ")";
+        return C.fetchCandles(get, conf, symbol, conf.backtest.bars).then(function (d) {
+          return (higher ? history(conf, symbol, higher) : Promise.resolve(null)).then(function (h) {
+            trades = trades.concat(C.symbolTrades(symbol, d.candles, conf, h, btc));
+          });
+        }).catch(function () { failed.push(symbol); }).then(function () {
+          return nativeSleep(50).then(next);
+        });
+      }
+      return next();
+    }).then(function () {
+      if (!trades.length) { out.textContent = "معامله‌ای ساخته نشد."; return; }
+      var rep = C.report(trades, conf, C.middle(trades));
+      function line(name, x) {
+        return '<div class="card"><b>' + name + "</b><br>معاملات " + ltr(x.trades) + " | برد " + ltr(x.win_rate + "%") +
+          " | میانگین R " + '<span class="ltr ' + (x.avg_r > 0 ? "good" : "bad") + '">' + x.avg_r + "</span>" +
+          (x.total_return_percent === undefined ? "" : "<br>بازده " + ltr(x.total_return_percent + "%") +
+            " | بیشترین افت " + ltr(x.max_drawdown_percent + "%")) + "</div>";
+      }
+      var names = { ema_cross: "تقاطع EMA", macd_cross: "تقاطع MACD", rsi_exit: "خروج RSI", bb_reentry: "باند بولینگر" };
+      out.innerHTML = line("کل دوره", rep.periods.all) + line("نیمه اول", rep.periods.before) +
+        line("نیمه دوم (از " + ltr(stamp(rep.split).slice(0, 10)) + ")", rep.periods.after) +
+        "<h3>هر قانون در نیمه دوم</h3>" + C.RULES.map(function (r) { return line(names[r], rep.rules.after[r]); }).join("") +
+        (failed.length ? '<div class="warn">بدون داده: ' + esc(failed.join(", ")) + "</div>" : "") +
+        '<div class="muted">میانگین R منفی یعنی پس از کارمزد زیان‌ده. اگر تنظیمات را با دیدن نیمه اول انتخاب می‌کنید، فقط با نیمه دوم قضاوت کنید.</div>';
+    }).catch(function (e) { out.textContent = "خطا: " + e.message; })
+      .then(function () { button.disabled = false; });
   }
 
   var pages = {
@@ -260,7 +359,7 @@
       var wins = closed.filter(function (s) { return s.result_percent > 0; }).length;
       box.appendChild(el('<div class="card">باز: ' + (journal.length - done.length) + " | بسته: " + closed.length +
         " | نرخ برد: " + ltr((closed.length ? (wins / closed.length * 100).toFixed(1) : "0") + "%") +
-        '<div class="muted">نتیجه‌ها بدون کارمزد و لغزش‌اند و فقط در تایم‌فریم فعلی پیگیری می‌شوند.</div></div>'));
+        '<div class="muted">نتیجه‌ها پس از کارمزد و لغزش‌اند و فقط در تایم‌فریم فعلی پیگیری می‌شوند. معامله‌ای را که وارد شده‌اید علامت بزنید تا از سقف ریسک کل کم شود.</div></div>'));
       var buttons = el('<div class="row"><button>کپی CSV</button><button>اشتراک CSV</button><button>پاک کردن دفتر</button></div>');
       buttons.children[0].onclick = function () { N.copy(csv(500)); this.textContent = "کپی شد"; };
       buttons.children[1].onclick = function () { N.share(csv(100)); };
@@ -269,12 +368,11 @@
         else { this.dataset.sure = 1; this.textContent = "مطمئنید؟"; }
       };
       box.appendChild(buttons);
-      var names = { open: "باز", tp: "حد سود", sl: "حد ضرر", expired: "منقضی" };
       journal.slice(-60).reverse().forEach(function (s) {
         var res = s.result_percent === null ? "" : (s.result_percent > 0 ? "+" : "") + s.result_percent + "%";
         var card = el('<div class="card ' + cls(s.side) + '"><div class="title"><span><span class="side">' + sideName(s.side) +
           "</span> " + esc(s.symbol) + '</span><span class="' + (s.result_percent === null ? "" : s.result_percent > 0 ? "good" : "bad") + '">' +
-          names[s.status] + " " + ltr(res) + '</span></div><div class="muted">' + ltr(stamp(s.candle_close_time) + " | " + s.timeframe) +
+          (s.taken ? "★ " : "") + STATUS[s.status] + " " + ltr(res) + '</span></div><div class="muted">' + ltr(stamp(s.candle_close_time) + " | " + s.timeframe) +
           " | ورود " + ltr(price(s.entry)) + " | امتیاز " + s.score + "</div></div>");
         card.onclick = function () { showSignal(s); };
         box.appendChild(card);
@@ -288,8 +386,16 @@
         var button = this, symbol = node.querySelector("#bt-symbol").value, out = node.querySelector("#bt-out"), conf = cfg;
         button.disabled = true;
         out.textContent = "در حال دریافت داده و محاسبه...";
-        C.fetchCandles(get, conf, symbol, conf.backtest.bars).then(function (d) {
-          var r = C.backtest(d.candles, conf);
+        history(conf, "BTC", C.HIGHER[conf.timeframe] || conf.timeframe).then(function (btc) {
+          return C.fetchCandles(get, conf, symbol, conf.backtest.bars).then(function (d) {
+            var higher = C.HIGHER[conf.timeframe];
+            return (higher ? history(conf, symbol, higher) : Promise.resolve(null)).then(function (h) {
+              var series = C.filterSeries(symbol, conf, h, btc);
+              return [d, C.backtest(d.candles, conf, series[0], series[1])];
+            });
+          });
+        }).then(function (pair) {
+          var d = pair[0], r = pair[1];
           var equity = [conf.risk.capital];
           r.trade_list.forEach(function (t) { equity.push(equity[equity.length - 1] + t.pnl); });
           var lo = Math.min.apply(null, equity), hi = Math.max.apply(null, equity);
@@ -306,6 +412,10 @@
         }).catch(function (e) { out.textContent = "خطا: " + e.message; })
           .then(function () { button.disabled = false; });
       };
+      node.appendChild(el('<div><h3>سنجش گروهی</h3><div class="muted">همه ارزها با سرمایه مشترک و سقف ریسک کل، در دو نیمه زمانی و به تفکیک قانون. چند دقیقه طول می‌کشد.</div>' +
+        '<div class="row" style="margin-top:8px"><button id="group">اجرای سنجش گروهی</button></div><div id="group-out"></div>' +
+        '<div class="warn">' + LOSS_NOTE + "</div></div>"));
+      node.querySelector("#group").onclick = function () { groupTest(this, node.querySelector("#group-out")); };
       box.appendChild(node);
     },
     settings: settingsPage
@@ -314,7 +424,11 @@
   var FIELDS = [["عمومی"], ["min_score", "حداقل امتیاز (۰ تا ۱۰۰)"], ["scan_interval_seconds", "فاصله اسکن (ثانیه)"],
     ["candles", "تعداد کندل"], ["مدیریت ریسک"], ["risk.atr_sl_mult", "حد ضرر: ضریب ATR"], ["risk.atr_tp_mult", "حد سود: ضریب ATR"],
     ["risk.sl_percent", "حد ضرر درصدی"], ["risk.tp_percent", "حد سود درصدی"], ["risk.min_rr", "حداقل ریسک به ریوارد"],
-    ["risk.capital", "سرمایه (دلار)"], ["risk.risk_per_trade_percent", "ریسک هر معامله (درصد)"], ["شاخص‌ها"],
+    ["risk.capital", "سرمایه (دلار)"], ["risk.risk_per_trade_percent", "ریسک هر معامله (درصد)"],
+    ["risk.max_total_risk_percent", "سقف ریسک کل (درصد)"], ["risk.max_drift_r", "حداکثر فاصله مجاز از ورود (R)"],
+    ["فیلترها"], ["filters.higher_timeframe.penalty", "جریمه خلاف تایم‌فریم بالاتر (۱۰۰ = حذف)"],
+    ["filters.btc_regime.penalty", "جریمه خلاف روند BTC (۱۰۰ = حذف)"], ["filters.adx.min", "حداقل ADX"],
+    ["filters.adx.penalty", "جریمه ADX کم"], ["شاخص‌ها"],
     ["indicators.rsi_period", "دوره RSI"], ["indicators.rsi_oversold", "اشباع فروش"], ["indicators.rsi_overbought", "اشباع خرید"],
     ["indicators.macd_fast", "MACD سریع"], ["indicators.macd_slow", "MACD کند"], ["indicators.macd_signal", "خط سیگنال MACD"],
     ["indicators.ema_fast", "EMA سریع"], ["indicators.ema_slow", "EMA کند"], ["indicators.sma_mid", "SMA میان‌مدت"],
@@ -323,7 +437,8 @@
     ["signals.volume_multiplier", "ضریب تأیید حجم"], ["signals.lookback_bars", "اعتبار محرک (تعداد کندل)"], ["بک‌تست"],
     ["backtest.bars", "تعداد کندل بک‌تست"], ["backtest.fee_percent", "کارمزد هر سمت (درصد)"],
     ["backtest.slippage_percent", "لغزش هر سمت (درصد)"], ["backtest.max_holding_bars", "حداکثر نگهداری (کندل)"]];
-  var FLAGS = [["fundamentals.enabled", "داده بنیادی CoinGecko"], ["signals.require_volume_confirmation", "تأیید حجم اجباری"],
+  var FLAGS = [["filters.higher_timeframe.enabled", "فیلتر تایم‌فریم بالاتر"], ["filters.btc_regime.enabled", "فیلتر روند BTC"],
+    ["filters.adx.enabled", "فیلتر ADX"], ["fundamentals.enabled", "داده بنیادی CoinGecko"], ["signals.require_volume_confirmation", "تأیید حجم اجباری"],
     ["backtest.allow_short", "فروش استقراضی در بک‌تست"], ["backtest.exit_on_opposite", "خروج با سیگنال مخالف در بک‌تست"]];
   var SECRETS = [["telegramToken", "توکن ربات تلگرام (اختیاری)", "password"], ["telegramChat", "شناسه چت تلگرام", "text"],
     ["coingecko", "کلید CoinGecko (اختیاری)", "password"]];
@@ -352,6 +467,13 @@
     SECRETS.forEach(function (f) {
       html += "<label>" + f[1] + '</label><input dir="ltr" type="' + f[2] + '" data-secret="' + f[0] + '" value="' + esc(secrets[f[0]] || "") + '">';
     });
+    [["ema_cross", "قانون تقاطع EMA"], ["macd_cross", "قانون تقاطع MACD"], ["rsi_exit", "قانون خروج RSI"],
+      ["bb_reentry", "قانون باند بولینگر"]].forEach(function (r) {
+      html += "<label>" + r[1] + '</label><select data-rule="' + r[0] + '">' +
+        options(["ON", "OFF"], cfg.signals.disabled_rules.indexOf(r[0]) >= 0 ? "OFF" : "ON") + "</select>";
+    });
+    html += "<h3>پایش پس‌زمینه</h3><div class=\"muted\">با بستن صفحه هم اسکن ادامه می‌یابد (اعلان دائمی). باتری مصرف می‌کند و برخی گوشی‌ها آن را می‌بندند؛ " +
+      "بهینه‌سازی باتری را برای این برنامه خاموش کنید.</div><div class=\"row\" style=\"margin-top:6px\"><button id=\"s-bg\"></button></div>";
     html += '<div id="s-msg" class="warn"></div><div class="row" style="margin-top:8px"><button id="s-save" class="primary">ذخیره</button>' +
       '<button id="s-reset">پیش‌فرض</button></div><div class="muted">' + DISCLAIMER + "</div></div>";
     var node = el(html);
@@ -373,6 +495,10 @@
           put(next, i.dataset.path, v);
         });
         node.querySelectorAll("[data-flag]").forEach(function (i) { put(next, i.dataset.flag, i.value === "ON"); });
+        next.signals.disabled_rules = [];
+        node.querySelectorAll("[data-rule]").forEach(function (i) {
+          if (i.value === "OFF") next.signals.disabled_rules.push(i.dataset.rule);
+        });
         C.validate(next);
         node.querySelectorAll("[data-secret]").forEach(function (i) { secrets[i.dataset.secret] = i.value.trim(); });
         store("secrets", secrets);
@@ -380,6 +506,15 @@
         applied(next);
         q("#s-msg").textContent = "ذخیره شد";
       } catch (e) { q("#s-msg").textContent = "خطا: " + e.message; }
+    };
+    var bgLabel = function (on) { q("#s-bg").textContent = on ? "خاموش کردن پایش پس‌زمینه" : "روشن کردن پایش پس‌زمینه"; };
+    bgLabel(N.isBackground());
+    q("#s-bg").onclick = function () {
+      var on = !N.isBackground();
+      if (on) { auto = true; store("auto", auto); N.askNotifications(); }
+      N.setBackground(on);
+      updateAuto();
+      bgLabel(on);
     };
     q("#s-reset").onclick = function () {
       localStorage.removeItem("config");
@@ -399,23 +534,28 @@
   }
   function updateAuto() {
     $("auto").textContent = auto ? "توقف اسکن خودکار" : "شروع اسکن خودکار";
-    N.keepScreenOn(auto);
+    N.keepScreenOn(auto && !N.isBackground());
   }
 
   document.querySelectorAll("nav button").forEach(function (b) { b.onclick = function () { show(b.dataset.tab); }; });
   $("scan").onclick = scan;
-  $("auto").onclick = function () { auto = !auto; store("auto", auto); nextScan = 0; updateAuto(); tick(); };
+  $("auto").onclick = function () {
+    auto = !auto; store("auto", auto); nextScan = 0;
+    if (!auto && N.isBackground()) N.setBackground(false); // توقف اسکن، پایش پس‌زمینه را هم خاموش می‌کند
+    updateAuto(); tick();
+  };
   $("modal-close").onclick = closeModal;
   window.onBack = function () {
     if (closeModal()) return true;
     if (tab !== "signals") { show("signals"); return true; }
     return false;
   };
+  window.onTick = tick;
   updateAuto();
   N.askNotifications();
   show("signals");
   if (!load("seenDisclaimer", false))
-    openModal(el("<div><h3>هشدار ریسک</h3><p>" + DISCLAIMER + "</p><p class=\"muted\">امتیاز سیگنال فقط هم‌گرایی قوانین تکنیکال را نشان می‌دهد و احتمال سود نیست. اسکن فقط وقتی برنامه باز است انجام می‌شود.</p></div>"));
+    openModal(el("<div><h3>هشدار ریسک</h3><p>" + DISCLAIMER + "</p><p class=\"muted\">امتیاز سیگنال فقط هم‌گرایی قوانین تکنیکال را نشان می‌دهد و احتمال سود نیست. اسکن وقتی برنامه باز است انجام می‌شود؛ پایش پس‌زمینه را می‌توانید در تنظیمات روشن کنید.</p><p class=\"warn\">" + LOSS_NOTE + "</p></div>"));
   setInterval(tick, 1000);
   tick();
 })();

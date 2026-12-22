@@ -1,0 +1,19 @@
+[Unit]
+Description=Crypto signal scanner (analysis only, Telegram alerts)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+User=scanner
+WorkingDirectory=/opt/crypto-scanner
+ExecStart=/opt/crypto-scanner/.venv/bin/python cli.py --telegram
+Restart=always
+RestartSec=30
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/opt/crypto-scanner/results
+
+[Install]
+WantedBy=multi-user.target

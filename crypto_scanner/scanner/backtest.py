@@ -10,12 +10,15 @@
 نتیجه گذشته تضمینی برای آینده نیست.
 """
 from . import indicators, risk, signals
+from .config import TIMEFRAMES
 
 
-def run(candles, cfg):
+def run(candles, cfg, higher=None, btc=None, step=None):
+    """higher/btc: سری‌های روند indicators.trend_series برای فیلترها (اختیاری)."""
     bt, rc = cfg["backtest"], cfg["risk"]
     fee, slip = bt["fee_percent"] / 100.0, bt["slippage_percent"] / 100.0
-    ind = indicators.compute(candles, cfg["indicators"])
+    ind = indicators.compute(candles, cfg["indicators"], cfg["filters"]["adx"]["period"])
+    step = step or TIMEFRAMES[cfg["timeframe"]]
     warmup = cfg["indicators"]["sma_trend"]
     start_equity = equity = peak = float(rc["capital"])
     max_dd = 0.0
@@ -28,7 +31,10 @@ def run(candles, cfg):
         pnl = (fill - position["entry"]) * d * position["qty"]
         pnl -= fee * position["qty"] * (fill + position["entry"])
         equity += pnl
-        trades.append({"side": position["side"], "entry_time": position["time"],
+        trades.append({"r": pnl / (position["qty"] * position["risk_unit"]),
+                       "stop_frac": position["risk_unit"] / position["entry"],
+                       "rules": position["rules"],
+                       "side": position["side"], "entry_time": position["time"],
                        "exit_time": candles[bar].time, "entry": position["entry"],
                        "exit": fill, "pnl": pnl, "reason": why, "score": position["score"]})
         position = None
@@ -36,7 +42,7 @@ def run(candles, cfg):
     for i in range(warmup, len(candles)):
         c = candles[i]
         if pending and position is None:
-            side, score, atr_value, kind = pending
+            side, score, atr_value, rules = pending
             d = 1 if side == "BUY" else -1
             entry = c.open * (1 + d * slip)
             lv = risk.levels(entry, atr_value, side, rc)
@@ -44,7 +50,8 @@ def run(candles, cfg):
                 size = risk.position_size(entry, lv["stop_loss"], dict(rc, capital=equity))
                 position = {"side": side, "d": d, "entry": entry, "qty": size["quantity"],
                             "stop": lv["stop_loss"], "take": lv["take_profit"],
-                            "time": c.time, "bar": i, "score": score}
+                            "time": c.time, "bar": i, "score": score, "rules": rules,
+                            "risk_unit": abs(entry - lv["stop_loss"])}
         pending = None
 
         if position:
@@ -60,14 +67,17 @@ def run(candles, cfg):
             elif i - position["bar"] + 1 >= bt["max_holding_bars"]:
                 close_position(c.close, i, "timeout")
 
-        result = signals.evaluate(ind, i, cfg)
+        close_time = c.time + step
+        result = signals.evaluate(ind, i, cfg, {
+            "higher": indicators.trend_at(higher, close_time),
+            "btc": indicators.trend_at(btc, close_time)})
         if result and result["score"] >= cfg["min_score"]:
             opposite = position and result["side"] != position["side"]
             if opposite and bt["exit_on_opposite"]:
                 close_position(c.close, i, "opposite_signal")
             elif position is None and i + 1 < len(candles) and (
                     result["side"] == "BUY" or bt["allow_short"]):
-                pending = (result["side"], result["score"], ind["atr"][i], "entry")
+                pending = (result["side"], result["score"], ind["atr"][i], result["rules"])
 
         # سرمایه لحظه‌ای برای محاسبه افت سرمایه
         mark = equity

@@ -30,7 +30,7 @@
     "coinbase",
     "kraken"
   ],
-  "min_score": 50,
+  "min_score": 70,
   "max_workers": 4,
   "network": {
     "timeout": 12,
@@ -57,6 +57,7 @@
     "lookback_bars": 3,
     "volume_multiplier": 1.2,
     "require_volume_confirmation": false,
+    "disabled_rules": [],
     "weights": {
       "ema_cross": 30,
       "macd_cross": 25,
@@ -74,8 +75,28 @@
     "sl_percent": 3.0,
     "tp_percent": 6.0,
     "min_rr": 1.5,
+    "max_total_risk_percent": 3.0,
+    "max_drift_r": 0.5,
     "capital": 1000.0,
     "risk_per_trade_percent": 1.0
+  },
+  "filters": {
+    "higher_timeframe": {
+      "enabled": true,
+      "ema_period": 50,
+      "penalty": 15
+    },
+    "btc_regime": {
+      "enabled": true,
+      "ema_period": 50,
+      "penalty": 15
+    },
+    "adx": {
+      "enabled": false,
+      "period": 14,
+      "min": 20,
+      "penalty": 10
+    }
   },
   "fundamentals": {
     "enabled": true,
