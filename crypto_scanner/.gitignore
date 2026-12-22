@@ -1,0 +1,6 @@
+secrets.env
+results/
+__pycache__/
+.buildozer/
+bin/
+release_apk/
