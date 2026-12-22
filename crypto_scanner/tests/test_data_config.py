@@ -107,7 +107,7 @@ def test_scanner_survives_bad_symbol(monkeypatch):
 
 
 def test_config_validation(tmp_path):
-    assert len(config.build()["symbols"]) == 20
+    assert len(config.build()["symbols"]) == 70
     for bad in ({"timeframe": "2h"}, {"candles": 50}, {"symbols": []},
                 {"indicators": {"ema_fast": 60}}, {"risk": {"mode": "x"}}):
         with pytest.raises(config.ConfigError):

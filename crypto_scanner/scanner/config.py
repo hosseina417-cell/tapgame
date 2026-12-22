@@ -13,6 +13,11 @@ DEFAULTS = {
     "symbols": [
         "BTC", "ETH", "SOL", "XRP", "BNB", "DOGE", "ADA", "TRX", "AVAX", "LINK",
         "DOT", "LTC", "BCH", "SHIB", "NEAR", "UNI", "SUI", "PEPE", "XLM", "APT",
+        "ZEC", "ENA", "WLD", "QNT", "TAO", "STRK", "AAVE", "ONDO", "HBAR", "FET",
+        "INJ", "ARB", "ZRO", "FIL", "TIA", "ICP", "DASH", "ALGO", "OP", "POL",
+        "SAND", "SEI", "RAY", "RENDER", "ETHFI", "PYTH", "CAKE", "VIRTUAL", "CRV", "RUNE",
+        "PENDLE", "ATOM", "LDO", "ETC", "EIGEN", "BONK", "STX", "AR", "NMR", "CFX",
+        "CELO", "JTO", "WIF", "APE", "GALA", "FLOKI", "COMP", "PENGU", "PUMP", "TRUMP",
     ],
     "quote": "USDT",
     "timeframe": "4h",
@@ -55,6 +60,11 @@ DEFAULTS = {
         "btc_regime": {"enabled": True, "ema_period": 50, "penalty": 15},
         "adx": {"enabled": False, "period": 14, "min": 20, "penalty": 10},
     },
+    "pump": {  # هشدار جهش/ریزش ناگهانی (فقط هشدار، نه سیگنال خرید)
+        "enabled": True, "timeframe": "15m", "window": 4,
+        "min_change_percent": 5.0, "volume_multiplier": 3.0, "cooldown_hours": 4,
+    },
+    "assistant": {"monthly_loss_limit_percent": 6.0},
     "fundamentals": {
         "enabled": True,
         "cache_seconds": 600,
@@ -65,6 +75,19 @@ DEFAULTS = {
             "LTC": "litecoin", "BCH": "bitcoin-cash", "SHIB": "shiba-inu",
             "NEAR": "near", "UNI": "uniswap", "SUI": "sui", "PEPE": "pepe",
             "XLM": "stellar", "APT": "aptos",
+            "ZEC": "zcash", "ENA": "ethena", "WLD": "worldcoin-wld", "QNT": "quant-network",
+            "TAO": "bittensor", "STRK": "starknet", "AAVE": "aave", "ONDO": "ondo-finance",
+            "HBAR": "hedera-hashgraph", "FET": "fetch-ai", "INJ": "injective-protocol", "ARB": "arbitrum",
+            "ZRO": "layerzero", "FIL": "filecoin", "TIA": "celestia", "ICP": "internet-computer",
+            "DASH": "dash", "ALGO": "algorand", "OP": "optimism", "POL": "polygon-ecosystem-token",
+            "SAND": "the-sandbox", "SEI": "sei-network", "RAY": "raydium", "RENDER": "render-token",
+            "ETHFI": "ether-fi", "PYTH": "pyth-network", "CAKE": "pancakeswap-token", "VIRTUAL": "virtual-protocol",
+            "CRV": "curve-dao-token", "RUNE": "thorchain", "PENDLE": "pendle", "ATOM": "cosmos",
+            "LDO": "lido-dao", "ETC": "ethereum-classic", "EIGEN": "eigenlayer", "BONK": "bonk",
+            "STX": "blockstack", "AR": "arweave", "NMR": "numeraire", "CFX": "conflux-token",
+            "CELO": "celo", "JTO": "jito-governance-token", "WIF": "dogwifcoin", "APE": "apecoin",
+            "GALA": "gala", "FLOKI": "floki", "COMP": "compound-governance-token", "PENGU": "pudgy-penguins",
+            "PUMP": "pump-fun", "TRUMP": "official-trump",
         },
     },
     "backtest": {
@@ -144,6 +167,12 @@ def validate(cfg):
         _require(isinstance(period, int) and 2 <= period <= 200, "دوره فیلتر %s بین ۲ تا ۲۰۰" % name)
     _require(all(r in ("ema_cross", "macd_cross", "rsi_exit", "bb_reentry")
                  for r in cfg["signals"]["disabled_rules"]), "disabled_rules نامعتبر")
+    pump = cfg["pump"]
+    _require(pump["timeframe"] in TIMEFRAMES, "pump.timeframe نامعتبر")
+    _require(isinstance(pump["window"], int) and 1 <= pump["window"] <= 48, "pump.window بین ۱ تا ۴۸")
+    for key in ("min_change_percent", "volume_multiplier", "cooldown_hours"):
+        _require(pump[key] > 0, "pump.%s باید مثبت باشد" % key)
+    _require(cfg["assistant"]["monthly_loss_limit_percent"] > 0, "حد ضرر ماهانه باید مثبت باشد")
     ind = cfg["indicators"]
     for key, value in ind.items():
         if key in ("rsi_oversold", "rsi_overbought", "bb_std"):

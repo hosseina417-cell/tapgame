@@ -9,14 +9,22 @@
     python cli.py --journal           نمایش معاملات باز
     python cli.py --taken ID          «وارد شده‌ام» (از سقف ریسک کل کم می‌شود)
     python cli.py --untake ID         لغو علامت
+    python cli.py --report            گزارش معامله کاغذی
+    python cli.py --strategies        وضعیت استراتژی‌های کند
+    python cli.py --alert BTC above 100000
+    python cli.py --size 100 95 [110] حجم مناسب برای ورود، حد ضرر و حد سود
+    python cli.py --buy BTC 100 0.5   ثبت معامله شخصی (فروش استقراضی: --short)
+    python cli.py --close 1 110       بستن معامله شخصی
+    python cli.py --trades            معاملات شخصی و هشدارها
 """
 import argparse
+import json
 import logging
 import os
 import sys
 import time
 
-from scanner import DISCLAIMER, alerts, backtest, config, evaluate, output
+from scanner import DISCLAIMER, alerts, assistant, backtest, config, evaluate, output, paper, pump, strategies
 from scanner.engine import HIGHER, Scanner, process
 from scanner.journal import Journal
 
@@ -32,6 +40,56 @@ def setup_logging(folder, verbose):
                   logging.FileHandler(os.path.join(folder, "scanner.log"), encoding="utf-8")])
 
 
+def load_state(folder):
+    try:
+        with open(os.path.join(folder, "state.json"), encoding="utf-8") as fh:
+            return json.load(fh)
+    except (OSError, ValueError):
+        return {}
+
+
+def save_state(folder, state):
+    os.makedirs(folder, exist_ok=True)
+    path = os.path.join(folder, "state.json")
+    with open(path + ".tmp", "w", encoding="utf-8") as fh:
+        json.dump(state, fh)
+    os.replace(path + ".tmp", path)
+
+
+def paper_report(cfg, journal, state, btc_price, now):
+    return paper.report(journal.items, btc_price, state.get("paper"),
+                        cfg["risk"]["risk_per_trade_percent"], now)
+
+
+def extras(cfg, folder, journal, result, now=None):
+    """پامپ/دامپ، هشدار قیمت و گزارش هفتگی؛ متن پیام‌های تازه را برمی‌گرداند."""
+    now = now or int(time.time())
+    state = load_state(folder)
+    btc = result["prices"].get("BTC")
+    messages = [pump.line(e) for e in pump.fresh(
+        result["pumps"], state.setdefault("pump_seen", {}), now, cfg["pump"]["cooldown_hours"])]
+    if messages:
+        messages.append("دنبال کردن پامپ معمولا زیان‌ده است؛ این توصیه خرید نیست.")
+    store = assistant.Store(os.path.join(folder, "assistant.json"))
+    hit = assistant.check_alerts(store.data["alerts"], result["prices"])
+    if hit:
+        store.save()
+        messages += [assistant.alert_line(a) for a in hit]
+    if btc and not state.get("paper"):
+        state["paper"] = {"time": now, "btc": btc}
+        state["report_time"] = now
+    if state.get("report_time") and now - state["report_time"] >= paper.WEEK:
+        state["report_time"] = now
+        messages.append(paper.text(paper_report(cfg, journal, state, btc, now)))
+    month = time.strftime("%Y-%m", time.gmtime(now))
+    if state.get("loss_warned") != month and assistant.loss_limit_hit(
+            store.data["trades"], now, cfg["risk"]["capital"], cfg["assistant"]["monthly_loss_limit_percent"]):
+        state["loss_warned"] = month
+        messages.append("به حد ضرر ماهانه رسیدید؛ معامله جدید نگیرید.")
+    save_state(folder, state)
+    return messages
+
+
 def run_scan(cfg, scanner, journal):
     result = scanner.scan_once()
     new, closed = process(cfg, result, journal)
@@ -42,7 +100,66 @@ def run_scan(cfg, scanner, journal):
     st = journal.stats()
     print("دفتر سیگنال: %d باز، %d بسته، نرخ برد %.1f%%" % (st["open"], st["closed"], st["win_rate"]))
     alerts.notify(cfg, new, closed=closed)
+    messages = extras(cfg, os.path.join(HERE, cfg["output"]["directory"]), journal, result)
+    if messages:
+        text = "\n".join(messages)
+        print(text)
+        if cfg["alerts"]["telegram"]:
+            alerts.send_text(text)
+        if cfg["alerts"]["email"]:
+            alerts.send_email(os.environ, text)
     return result
+
+
+def run_assistant(cfg, args, folder):
+    """دستورهای دستیار؛ None یعنی هیچ‌کدام خواسته نشده."""
+    store = assistant.Store(os.path.join(folder, "assistant.json"))
+    cost = cfg["backtest"]["fee_percent"] + cfg["backtest"]["slippage_percent"]
+    now = int(time.time())
+    risk_cfg = cfg["risk"]
+    try:
+        if args.size:
+            entry, stop = float(args.size[0]), float(args.size[1])
+            out = assistant.position(entry, stop, risk_cfg["capital"], risk_cfg["risk_per_trade_percent"],
+                                     cost, float(args.size[2]) if len(args.size) > 2 else None)
+            print("مقدار %g | ارزش %.2f | حداکثر ضرر %.2f | R:R %s" % (
+                out["quantity"], out["notional"], out["max_loss"], out["risk_reward"] or "-"))
+        elif args.alert:
+            if args.alert[0].upper() not in cfg["symbols"]:
+                raise ValueError("این ارز در فهرست اسکن نیست")
+            store.add_alert(args.alert[0], args.alert[1], float(args.alert[2]))
+            store.save()
+            print("هشدار ثبت شد.")
+        elif args.buy:
+            number = store.add_trade(args.buy[0], "SELL" if args.short else "BUY",
+                                     float(args.buy[1]), float(args.buy[2]), now)
+            store.save()
+            print("معامله %d ثبت شد." % number)
+        elif args.close:
+            trade = store.close_trade(int(args.close[0]), float(args.close[1]), cost, now)
+            if not trade:
+                print("معامله باز با این شماره پیدا نشد.", file=sys.stderr)
+                return 1
+            store.save()
+            print("سود/زیان خالص: %+.2f" % trade["pnl"])
+        elif not args.trades:
+            return None
+        if args.trades:
+            for t in store.data["trades"][-30:]:
+                print("#%d %s %s ورود %g مقدار %g %s" % (
+                    t["id"], t["side"], t["symbol"], t["entry"], t["quantity"],
+                    "سود/زیان %+.2f" % t["pnl"] if t["closed"] else "باز"))
+            for a in store.data["alerts"]:
+                print("هشدار %s %s %g %s" % (a["symbol"], a["direction"], a["price"],
+                                            "(فعال شده)" if a.get("done") else ""))
+        print("سود/زیان این ماه: %+.2f" % assistant.month_pnl(store.data["trades"], now))
+        if assistant.loss_limit_hit(store.data["trades"], now, risk_cfg["capital"],
+                                    cfg["assistant"]["monthly_loss_limit_percent"]):
+            print("به حد ضرر ماهانه رسیدید؛ معامله جدید نگیرید.")
+        return 0
+    except (ValueError, IndexError) as exc:
+        print("ورودی نامعتبر: %s" % exc, file=sys.stderr)
+        return 2
 
 
 def filter_candles(cfg, scanner, symbol, timeframe):
@@ -106,6 +223,14 @@ def main(argv=None):
     parser.add_argument("--journal", action="store_true")
     parser.add_argument("--taken", metavar="ID")
     parser.add_argument("--untake", metavar="ID")
+    parser.add_argument("--report", action="store_true")
+    parser.add_argument("--strategies", action="store_true")
+    parser.add_argument("--alert", nargs=3, metavar=("SYMBOL", "above|below", "PRICE"))
+    parser.add_argument("--size", nargs="+", metavar="PRICE")
+    parser.add_argument("--buy", nargs=3, metavar=("SYMBOL", "PRICE", "QTY"))
+    parser.add_argument("--short", action="store_true")
+    parser.add_argument("--close", nargs=2, metavar=("ID", "PRICE"))
+    parser.add_argument("--trades", action="store_true")
     parser.add_argument("--telegram", action="store_true", help="فعال‌کردن هشدار تلگرام")
     parser.add_argument("--test-telegram", action="store_true", help="ارسال پیام آزمایشی")
     parser.add_argument("--timeframe", choices=list(config.TIMEFRAMES))
@@ -139,6 +264,9 @@ def main(argv=None):
     def open_journal():
         return Journal(path, cfg["backtest"]["max_holding_bars"])
 
+    code = run_assistant(cfg, args, folder)
+    if code is not None:
+        return code
     if args.taken or args.untake:
         journal = open_journal()
         if not journal.mark_taken(args.taken or args.untake, bool(args.taken)):
@@ -153,6 +281,18 @@ def main(argv=None):
 
     scanner = Scanner(cfg)
     print(DISCLAIMER)
+
+    if args.strategies:
+        print(strategies.text(scanner.strategy_snapshot()))
+        return 0
+    if args.report:
+        try:
+            btc = scanner.fetch("BTC")[0][-1].close
+        except Exception as exc:
+            logging.warning("قیمت بیت‌کوین در دسترس نیست: %s", exc)
+            btc = None
+        print(paper.text(paper_report(cfg, open_journal(), load_state(folder), btc, int(time.time()))))
+        return 0
 
     if args.backtest is not None:
         return run_backtest(cfg, scanner, [s.upper() for s in args.backtest] or cfg["symbols"])

@@ -8,7 +8,7 @@ log = logging.getLogger(__name__)
 
 
 class Journal:
-    MAX_ITEMS = 500
+    MAX_ITEMS = 2000
 
     def __init__(self, path, max_holding_bars=60):
         self.path, self.max_holding_bars = path, max_holding_bars
@@ -117,5 +117,5 @@ def _resolve(item, candles, max_bars, forming=None, cost_percent=0.0):
         gross = (price - item["entry"]) * d / item["entry"] * 100
         net = gross - cost_percent * (item["entry"] + price) / item["entry"]
         item.update(status=status, exit_price=price, result_percent=round(net, 2),
-                    gross_percent=round(gross, 2))
+                    gross_percent=round(gross, 2), closed_time=c.time)
         return

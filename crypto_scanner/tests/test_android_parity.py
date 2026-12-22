@@ -6,7 +6,7 @@ import subprocess
 
 import pytest
 
-from scanner import backtest, config, evaluate, indicators, risk
+from scanner import assistant, backtest, config, evaluate, indicators, paper, pump, risk, strategies
 from scanner import journal as journal_module
 from scanner.engine import analyze
 from scanner.journal import Journal
@@ -74,6 +74,17 @@ def test_python_and_javascript_engines_match(seed, overrides, tmp_path):
     for item in journal.items:
         journal_module._resolve(item, data[:600], 60, data[600], 0.15)
     same(journal.items, js["journal"])
+
+    spike = data[:200]
+    tail = spike[-1]
+    spike[-1] = tail._replace(close=tail.close * 1.2, high=max(tail.high, tail.close * 1.2), volume=tail.volume * 40)
+    event = pump.detect(spike, cfg["pump"])
+    assert event
+    same(event, js["pumpEvent"])
+    same(strategies.snapshot({"BTC": data[:260], "A": data[100:400], "B": data[300:560], "C": higher}), js["snap"])
+    same(paper.report(journal.items, 110, {"time": 0, "btc": 100}, 1, data[599].time), js["paper"])
+    same(assistant.position(100, 95, 1000, 1, 0.15, 112), js["size"])
+    assert assistant.pnl({"side": "SELL", "entry": 100, "quantity": 2}, 90, 0.15) == pytest.approx(js["pnl"])
 
 
 def test_android_defaults_match_python():

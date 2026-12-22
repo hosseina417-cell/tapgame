@@ -173,7 +173,7 @@ final class Engine {
             connection.setInstanceFollowRedirects(false);
             connection.setConnectTimeout(12000);
             connection.setReadTimeout(15000);
-            connection.setRequestProperty("User-Agent", "crypto-scanner/1.1");
+            connection.setRequestProperty("User-Agent", "crypto-scanner/1.2");
             connection.setRequestProperty("Accept", "application/json");
             if (apiKey != null && apiKey.length() > 0 && "api.coingecko.com".equals(url.getHost())) {
                 connection.setRequestProperty("x-cg-demo-api-key", apiKey);

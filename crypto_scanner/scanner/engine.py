@@ -4,7 +4,7 @@ import os
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
-from . import indicators, risk, signals
+from . import indicators, pump, risk, signals, strategies
 from .config import TIMEFRAMES
 from .data import MarketData
 from .fundamentals import Fundamentals, adjust
@@ -87,12 +87,39 @@ class Scanner:
         candles = self.market.candles(symbol, cfg["quote"], timeframe, period + 150)[0]
         return indicators.trend_series(candles, TIMEFRAMES[timeframe], period)
 
+    def _pump(self, symbol):
+        cfg = self.cfg["pump"]
+        if not cfg["enabled"]:
+            return None
+        try:
+            limit = pump.BASELINE + cfg["window"] + 1
+            candles = list(self.market.candles(symbol, self.cfg["quote"], cfg["timeframe"], limit)[0])
+            live = self.market.forming.get((symbol, cfg["timeframe"]))
+            event = pump.detect(candles + [live] if live else candles, cfg)
+        except Exception as exc:
+            log.debug("پامپ %s: %s", symbol, exc)
+            return None
+        return dict(event, symbol=symbol) if event else None
+
+    def strategy_snapshot(self):
+        daily = {}
+        with ThreadPoolExecutor(max_workers=max(1, self.cfg["max_workers"])) as pool:
+            jobs = {pool.submit(self.market.candles, s, self.cfg["quote"], "1d",
+                                strategies.LONG + 1): s for s in self.cfg["symbols"]}
+            for job in as_completed(jobs):
+                try:
+                    daily[jobs[job]] = job.result()[0]
+                except Exception as exc:
+                    log.warning("داده روزانه %s: %s", jobs[job], exc)
+        return strategies.snapshot(daily)
+
     def scan_once(self, progress=None, stop=None):
         cfg = self.cfg
         symbols = cfg["symbols"]
         step = TIMEFRAMES[cfg["timeframe"]]
         extra = self.fundamentals.fetch(symbols)
         rows, errors, candle_map, forming = [], {}, {}, {}
+        pumps, prices = [], {}
         btc = None
         if cfg["filters"]["btc_regime"]["enabled"]:
             try:
@@ -124,7 +151,7 @@ class Scanner:
                           live.close if live else None)
             if row["signal"]:
                 row["signal"]["warnings"] += missing
-            return candles, live, row
+            return candles, live, row, self._pump(symbol)
 
         with ThreadPoolExecutor(max_workers=max(1, cfg["max_workers"])) as pool:
             jobs = {pool.submit(work, s): s for s in symbols}
@@ -133,7 +160,10 @@ class Scanner:
                 try:
                     out = job.result()
                     if out:
-                        candle_map[symbol], live, row = out
+                        candle_map[symbol], live, row, event = out
+                        prices[symbol] = (live or candle_map[symbol][-1]).close
+                        if event:
+                            pumps.append(event)
                         if live:
                             forming[symbol] = live
                         rows.append(row)
@@ -147,7 +177,8 @@ class Scanner:
         return {
             "time": int(time.time()), "timeframe": cfg["timeframe"],
             "rows": rows, "signals": [r["signal"] for r in rows if r["signal"]],
-            "errors": errors, "candles": candle_map, "forming": forming,
+            "errors": errors, "candles": candle_map, "forming": forming, "prices": prices,
+            "pumps": sorted(pumps, key=lambda e: -abs(e["change_percent"])),
             "fundamentals_error": self.fundamentals.error,
         }
 

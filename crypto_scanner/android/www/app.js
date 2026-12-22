@@ -23,7 +23,7 @@
     return new Promise(function (done) { var id = "s" + (++seq); sleepers[id] = done; N.sleep(id, Math.ceil(ms)); });
   }
   var get = C.createClient(transport, { sleep: nativeSleep });
-  var LOSS_NOTE = "در سنجش تاریخی ۲۰ ارز، این قوانین در دوره ۲۰۲۴ تا ۲۰۲۶ پس از کارمزد زیان‌ده بودند. سیگنال‌ها را توصیه خرید ندانید.";
+  var LOSS_NOTE = "در سنجش تاریخی ۲۰ ارز اصلی، این قوانین در دوره ۲۰۲۴ تا ۲۰۲۶ پس از کارمزد زیان‌ده بودند. سیگنال‌ها را توصیه خرید ندانید.";
 
   /* ---------- ذخیره‌سازی ---------- */
   function load(key, fallback) {
@@ -48,6 +48,14 @@
   var cfg = loadConfig();
   var secrets = load("secrets", {});
   var journal = load("journal", []);
+  // فهرست پیش‌فرض نسخه قبل (۲۰ ارز) با فهرست بزرگ‌تر جایگزین می‌شود
+  if (cfg.symbols.join(",") === window.DEFAULT_CONFIG.symbols.slice(0, 20).join(",")) {
+    cfg.symbols = window.DEFAULT_CONFIG.symbols.slice();
+  }
+  var helper = load("assistant", { alerts: [], trades: [] });
+  var paperState = load("paper", {});
+  var pumpList = load("pumps", []), pumpSeen = load("pumpSeen", {});
+  var snapshot = load("snapshot", null);
   var result = null, busy = false, auto = load("auto", true), nextScan = 0, tab = "signals", generation = 0;
   var fundCache = { time: 0, key: "", data: {} };
 
@@ -105,7 +113,7 @@
     if (busy) return;
     busy = true;
     var conf = cfg, gen = generation, rows = [], errors = {}, candleMap = {}, done = 0;
-    var queue = conf.symbols.slice(), forming = {};
+    var queue = conf.symbols.slice(), forming = {}, pumps = [], prices = {};
     setStatus("در حال اسکن...");
     var btc = conf.filters.btc_regime.enabled ?
       C.fetchTrend(get, conf, "BTC", "btc_regime").catch(function () { return null; }) : Promise.resolve(null);
@@ -117,7 +125,10 @@
         return C.scanSymbol(get, conf, symbol, f[0][symbol], pre[1]).then(function (r) {
           candleMap[symbol] = r.candles;
           if (r.forming) forming[symbol] = r.forming;
+          prices[symbol] = (r.forming || r.candles[r.candles.length - 1])[4];
           rows.push(r.row);
+          if (!conf.pump.enabled) return null;
+          return C.scanPump(get, conf, symbol).then(function (e) { if (e) pumps.push(e); }, function () {});
         }).catch(function (e) { errors[symbol] = e.message; }).then(function () {
           done++;
           setStatus("در حال اسکن " + done + " از " + conf.symbols.length);
@@ -133,6 +144,7 @@
         finish(conf, { time: Math.floor(Date.now() / 1000), rows: rows, errors: errors,
           signals: rows.filter(function (r) { return r.signal; }).map(function (r) { return r.signal; }),
           fundError: f[1] }, candleMap, forming);
+        extras(conf, prices, pumps);
       });
     }).then(function () { return null; }, function (e) { return e; }).then(function (error) {
       busy = false;
@@ -162,7 +174,7 @@
     fresh.forEach(function (s) {
       journal.push(Object.assign({ status: "open", exit_price: null, result_percent: null, taken: false }, s));
     });
-    journal = journal.slice(-500);
+    journal = journal.slice(-2000);
     var closed = [];
     journal.forEach(function (s) {
       var candles = candleMap[s.symbol];
@@ -195,13 +207,198 @@
       return sideName(s.side) + " " + s.symbol + " (" + s.score + ")";
     }).join("، "));
     if (closed.length) N.notifyUser("سیگنال بسته شد", closed.slice(0, 5).map(closedLine).join("، "));
-    if (secrets.telegramToken && secrets.telegramChat) {
-      var text = fresh.slice(0, 5).map(message).concat(closed.slice(0, 5).map(closedLine)).join("\n\n").slice(0, 3500);
-      transport("https://api.telegram.org/bot" + encodeURIComponent(secrets.telegramToken).replace(/%3A/g, ":") +
-        "/sendMessage?chat_id=" + encodeURIComponent(secrets.telegramChat) + "&text=" + encodeURIComponent(text), "")
-        .then(function (r) { if (r.status !== 200) setStatus("ارسال تلگرام ناموفق بود"); });
-    }
+    sendTelegram(fresh.slice(0, 5).map(message).concat(closed.slice(0, 5).map(closedLine)).join("\n\n"));
   }
+  function sendTelegram(text) {
+    if (!secrets.telegramToken || !secrets.telegramChat) return;
+    transport("https://api.telegram.org/bot" + encodeURIComponent(secrets.telegramToken).replace(/%3A/g, ":") +
+      "/sendMessage?chat_id=" + encodeURIComponent(secrets.telegramChat) + "&text=" + encodeURIComponent(text.slice(0, 3500)), "")
+      .then(function (r) { if (r.status !== 200) setStatus("ارسال تلگرام ناموفق بود"); });
+  }
+
+  /* ---------- پامپ، هشدار قیمت، معامله کاغذی ---------- */
+  var lastPrices = {};
+  function pumpLine(e) {
+    return (e.kind === "PUMP" ? "پامپ " : "دامپ ") + e.symbol + ": " + percent(e.change_percent) + " در " + e.minutes +
+      " دقیقه، حجم " + e.volume_ratio + " برابر | قیمت " + price(e.price);
+  }
+  function paperNow() {
+    return C.paperReport(journal, lastPrices.BTC, paperState.start, cfg.risk.risk_per_trade_percent,
+      Math.floor(Date.now() / 1000));
+  }
+  function paperText(r) {
+    function part(name, x) {
+      return name + ": " + x.trades + " معامله بسته، برد " + x.win_rate + "%، میانگین R " + x.avg_r +
+        "، بازده فرضی " + percent(x.return_percent);
+    }
+    return ["گزارش معامله کاغذی (روز " + r.days + "، " + r.open + " باز)", part("۷ روز اخیر", r.week), part("از آغاز", r.all)]
+      .concat(r.btc_percent === null ? [] : ["نگه‌داشتن بیت‌کوین در همین مدت: " + percent(r.btc_percent)])
+      .concat(r.all.trades < 30 ? ["کمتر از ۳۰ معامله؛ هنوز برای قضاوت کافی نیست."] : []).join("\n");
+  }
+  function lossLimit() {
+    var now = Math.floor(Date.now() / 1000), pnl = C.monthPnl(helper.trades, now);
+    return { pnl: pnl, hit: pnl <= -cfg.risk.capital * cfg.assistant.monthly_loss_limit_percent / 100 };
+  }
+  function extras(conf, prices, pumps) {
+    var now = Math.floor(Date.now() / 1000), texts = [];
+    lastPrices = prices;
+    var fresh = C.freshEvents(pumps, pumpSeen, now, conf.pump.cooldown_hours);
+    store("pumpSeen", pumpSeen);
+    if (fresh.length) {
+      pumpList = fresh.map(function (e) { return Object.assign({ seen: now }, e); }).concat(pumpList).slice(0, 50);
+      store("pumps", pumpList);
+      var body = fresh.slice(0, 8).map(pumpLine).join("\n");
+      N.notifyUser("پامپ/دامپ (توصیه خرید نیست)", body);
+      texts.push(body + "\nدنبال کردن پامپ معمولا زیان‌ده است.");
+    }
+    var hit = C.checkAlerts(helper.alerts, prices);
+    if (hit.length) {
+      store("assistant", helper);
+      var lines = hit.map(function (a) {
+        return a.symbol + (a.direction === "above" ? " بالای " : " زیر ") + price(a.price) +
+          " شد (اکنون " + price(a.current) + ")";
+      }).join("\n");
+      N.notifyUser("هشدار قیمت", lines);
+      texts.push("هشدار قیمت:\n" + lines);
+    }
+    if (prices.BTC && !paperState.start) {
+      paperState = { start: { time: now, btc: prices.BTC }, report: now };
+      store("paper", paperState);
+    }
+    if (paperState.report && now - paperState.report >= 7 * 86400) {
+      paperState.report = now;
+      store("paper", paperState);
+      N.notifyUser("گزارش هفتگی", "گزارش معامله کاغذی آماده است (بخش ابزار)");
+      texts.push(paperText(paperNow()));
+    }
+    if (texts.length) sendTelegram(texts.join("\n\n"));
+    if (tab === "tools" && !editing() && !dirty()) show(tab, true);
+  }
+  function editing() { return /INPUT|SELECT|TEXTAREA/.test((document.activeElement || {}).tagName || ""); }
+  function dirty() {
+    return Array.prototype.some.call($("page").querySelectorAll("input"), function (i) { return i.value !== ""; });
+  }
+
+  /* ---------- صفحه ابزار ---------- */
+  function number(node, id) {
+    var v = Number(node.querySelector(id).value);
+    if (!(v > 0)) throw new Error("عدد مثبت وارد کنید");
+    return v;
+  }
+  function symbolOf(node, id) {
+    var s = node.querySelector(id).value.trim().toUpperCase();
+    if (cfg.symbols.indexOf(s) < 0) throw new Error("این ارز در فهرست اسکن نیست");
+    return s;
+  }
+  function field(id, label, type) {
+    return "<label>" + label + '</label><input id="' + id + '" dir="ltr"' + (type === "text" ? "" : ' type="number" step="any"') + ">";
+  }
+  function cost() { return cfg.backtest.fee_percent + cfg.backtest.slippage_percent; }
+  function toolsPage(box) {
+    var limit = lossLimit();
+    var node = el('<div><div id="msg" class="warn"></div>' +
+      "<h3>پامپ و دامپ</h3>" + (cfg.pump.enabled ? "" : '<div class="warn">خاموش است (تنظیمات)</div>') +
+      '<div class="muted">فقط هشدار؛ خرید در پامپ معمولا زیان‌ده بوده. بررسی در هر اسکن انجام می‌شود.</div>' +
+      (pumpList.slice(0, 10).map(function (e) {
+        return '<div class="card ' + (e.kind === "PUMP" ? "buy" : "sell") + '">' + esc(pumpLine(e)) +
+          '<div class="muted">' + ltr(stamp(e.seen)) + "</div></div>";
+      }).join("") || '<div class="muted">هنوز رویدادی دیده نشده.</div>') +
+      "<h3>گزارش معامله کاغذی</h3><div class=\"card\">" + esc(paperText(paperNow())).replace(/\n/g, "<br>") + "</div>" +
+      '<h3>استراتژی‌های کند</h3><div class="muted">وضعیت امروز روی کندل روزانه؛ توصیه نیست. بازبینی هفتگی کافی است.</div>' +
+      '<div id="snap"></div><div class="row"><button id="snap-run">محاسبه</button></div>' +
+      "<h3>محاسبه حجم معامله</h3>" + field("z-entry", "قیمت ورود") + field("z-stop", "حد ضرر") +
+      field("z-take", "حد سود (اختیاری)") + '<div class="row" style="margin-top:8px"><button id="z-run">محاسبه</button></div><div id="z-out"></div>' +
+      "<h3>هشدار قیمت</h3>" + field("a-symbol", "ارز", "text") + field("a-price", "قیمت") +
+      '<div class="row" style="margin-top:8px"><button id="a-above">وقتی بالاتر رفت</button><button id="a-below">وقتی پایین‌تر رفت</button></div><div id="alerts"></div>' +
+      "<h3>معاملات من (ثبت دستی)</h3><div class=\"muted\">سود/زیان این ماه: " + ltr(limit.pnl.toFixed(2) + " $") + "</div>" +
+      (limit.hit ? '<div class="bad">به حد ضرر ماهانه رسیدید؛ معامله جدید نگیرید.</div>' : "") +
+      field("t-symbol", "ارز", "text") + field("t-price", "قیمت ورود") + field("t-qty", "مقدار") +
+      '<div class="row" style="margin-top:8px"><button id="t-buy">ثبت خرید</button><button id="t-short">ثبت فروش استقراضی</button></div><div id="trades"></div></div>');
+    function q(s) { return node.querySelector(s); }
+    function guard(fn) {
+      return function () { try { fn(); } catch (e) { q("#msg").textContent = "خطا: " + e.message; q("#msg").scrollIntoView(); } };
+    }
+    function saved() { store("assistant", helper); show("tools", true); }
+    function showSnapshot() {
+      if (!snapshot) return;
+      var s = snapshot.data;
+      q("#snap").innerHTML = '<div class="card"><b>' + (s.btc_on === true ? "بیت‌کوین بالای میانگین ۲۰۰روزه (روند مثبت)" :
+        s.btc_on === false ? "بیت‌کوین زیر میانگین ۲۰۰روزه (نقد بمانید)" : "داده بیت‌کوین کافی نیست") + "</b><br>" +
+        "بالای میانگین خود (" + s.above.length + " از " + (s.above.length + s.below.length) + "): " + ltr(s.above.join(", ") || "-") +
+        "<br>قوی‌ترین‌های ۳۰ روز: " + ltr(s.momentum.map(function (m) { return m.symbol + " " + percent(m.gain_percent); }).join(", ") || "-") +
+        '<div class="muted">' + ltr(stamp(snapshot.time)) + "</div></div>";
+    }
+    showSnapshot();
+    q("#snap-run").onclick = function () {
+      var button = this, queue = cfg.symbols.slice(), daily = {}, done = 0, conf = cfg;
+      button.disabled = true;
+      function worker() {
+        var symbol = queue.shift();
+        if (!symbol) return Promise.resolve();
+        return C.fetchCandles(get, Object.assign({}, conf, { timeframe: "1d" }), symbol, 201)
+          .then(function (r) { daily[symbol] = r.candles; }, function () {})
+          .then(function () { button.textContent = (++done) + " از " + conf.symbols.length; return worker(); });
+      }
+      var workers = [];
+      for (var i = 0; i < conf.max_workers; i++) workers.push(worker());
+      Promise.all(workers).then(function () {
+        if (Object.keys(daily).length) {
+          snapshot = { time: Math.floor(Date.now() / 1000), data: C.snapshot(daily) };
+          store("snapshot", snapshot);
+          showSnapshot();
+        } else q("#snap").textContent = "داده‌ای دریافت نشد";
+        button.disabled = false;
+        button.textContent = "محاسبه";
+      });
+    };
+    q("#z-run").onclick = guard(function () {
+      var out = C.sizing(number(node, "#z-entry"), number(node, "#z-stop"), cfg.risk.capital,
+        cfg.risk.risk_per_trade_percent, cost(), Number(q("#z-take").value) || null);
+      q("#z-out").innerHTML = '<div class="card">مقدار: ' + ltr(price(out.quantity)) + "<br>ارزش: " + ltr("$" + out.notional.toFixed(2)) +
+        "<br>حداکثر ضرر: " + ltr("$" + out.max_loss.toFixed(2)) +
+        (out.risk_reward === null ? "" : "<br>ریسک به ریوارد پس از کارمزد: " + ltr("1:" + out.risk_reward)) + "</div>";
+    });
+    [["#a-above", "above"], ["#a-below", "below"]].forEach(function (x) {
+      q(x[0]).onclick = guard(function () {
+        helper.alerts.push({ symbol: symbolOf(node, "#a-symbol"), direction: x[1], price: number(node, "#a-price") });
+        saved();
+      });
+    });
+    [["#t-buy", "BUY"], ["#t-short", "SELL"]].forEach(function (x) {
+      q(x[0]).onclick = guard(function () {
+        var id = helper.trades.reduce(function (m, t) { return Math.max(m, t.id); }, 0) + 1;
+        var symbol = q("#t-symbol").value.trim().toUpperCase();
+        if (!/^[A-Z0-9]+$/.test(symbol)) throw new Error("نماد نامعتبر");
+        helper.trades.push({ id: id, symbol: symbol, side: x[1], entry: number(node, "#t-price"),
+          quantity: number(node, "#t-qty"), opened: Math.floor(Date.now() / 1000), closed: null, exit: null, pnl: null });
+        saved();
+      });
+    });
+    helper.alerts.forEach(function (a, i) {
+      var row = el('<div class="card">' + ltr(a.symbol + (a.direction === "above" ? " ≥ " : " ≤ ") + a.price) +
+        (a.done ? " (فعال شد)" : "") + "<button>حذف</button></div>");
+      row.querySelector("button").onclick = function () { helper.alerts.splice(i, 1); saved(); };
+      q("#alerts").appendChild(row);
+    });
+    helper.trades.slice(-30).reverse().forEach(function (t) {
+      var row = el('<div class="card ' + cls(t.side) + '">' + sideName(t.side) + " " + esc(t.symbol) + " | ورود " +
+        ltr(price(t.entry)) + " × " + ltr(String(t.quantity)) +
+        (t.closed ? ' | <span class="' + (t.pnl > 0 ? "good" : "bad") + '">' + ltr(t.pnl.toFixed(2) + " $") + "</span>" :
+          '<input dir="ltr" type="number" step="any" placeholder="قیمت خروج" value="">' +
+          '<div class="row"><button class="close">بستن</button></div>') + "</div>");
+      var button = row.querySelector(".close");
+      if (button) button.onclick = guard(function () {
+        var exit = Number(row.querySelector("input").value);
+        if (!(exit > 0)) throw new Error("قیمت خروج را وارد کنید");
+        t.closed = Math.floor(Date.now() / 1000); t.exit = exit;
+        t.pnl = Math.round(C.tradePnl(t, exit, cost()) * 100) / 100;
+        saved();
+      });
+      q("#trades").appendChild(row);
+    });
+    box.appendChild(node);
+  }
+
   function tick() {
     if (busy) return;
     if (auto && Date.now() >= nextScan) { scan(); return; }
@@ -332,6 +529,7 @@
 
   var pages = {
     signals: function (box) {
+      if (lossLimit().hit) box.appendChild(el('<div class="card sell bad">به حد ضرر ماهانه رسیدید؛ معامله جدید نگیرید.</div>'));
       if (!result) { box.appendChild(el('<div class="muted">منتظر نتیجه اسکن...</div>')); return; }
       if (!result.signals.length) box.appendChild(el('<div class="card">الان سیگنالی با امتیاز حداقل ' + cfg.min_score +
         " وجود ندارد. وضعیت همه ارزها در بخش «بازار» است.</div>"));
@@ -418,6 +616,7 @@
       node.querySelector("#group").onclick = function () { groupTest(this, node.querySelector("#group-out")); };
       box.appendChild(node);
     },
+    tools: toolsPage,
     settings: settingsPage
   };
 
@@ -434,10 +633,12 @@
     ["indicators.ema_fast", "EMA سریع"], ["indicators.ema_slow", "EMA کند"], ["indicators.sma_mid", "SMA میان‌مدت"],
     ["indicators.sma_trend", "SMA روند"], ["indicators.bb_period", "دوره بولینگر"], ["indicators.bb_std", "انحراف معیار بولینگر"],
     ["indicators.atr_period", "دوره ATR"], ["indicators.volume_period", "دوره میانگین حجم"],
-    ["signals.volume_multiplier", "ضریب تأیید حجم"], ["signals.lookback_bars", "اعتبار محرک (تعداد کندل)"], ["بک‌تست"],
+    ["signals.volume_multiplier", "ضریب تأیید حجم"], ["پامپ/دامپ و دستیار"], ["pump.min_change_percent", "حداقل جهش یا ریزش (درصد)"],
+    ["pump.volume_multiplier", "حداقل حجم (برابر میانگین)"], ["pump.window", "پنجره (تعداد کندل ۱۵ دقیقه‌ای)"],
+    ["pump.cooldown_hours", "فاصله تکرار هشدار (ساعت)"], ["assistant.monthly_loss_limit_percent", "حد ضرر ماهانه (درصد سرمایه)"], ["signals.lookback_bars", "اعتبار محرک (تعداد کندل)"], ["بک‌تست"],
     ["backtest.bars", "تعداد کندل بک‌تست"], ["backtest.fee_percent", "کارمزد هر سمت (درصد)"],
     ["backtest.slippage_percent", "لغزش هر سمت (درصد)"], ["backtest.max_holding_bars", "حداکثر نگهداری (کندل)"]];
-  var FLAGS = [["filters.higher_timeframe.enabled", "فیلتر تایم‌فریم بالاتر"], ["filters.btc_regime.enabled", "فیلتر روند BTC"],
+  var FLAGS = [["pump.enabled", "هشدار پامپ و دامپ"], ["filters.higher_timeframe.enabled", "فیلتر تایم‌فریم بالاتر"], ["filters.btc_regime.enabled", "فیلتر روند BTC"],
     ["filters.adx.enabled", "فیلتر ADX"], ["fundamentals.enabled", "داده بنیادی CoinGecko"], ["signals.require_volume_confirmation", "تأیید حجم اجباری"],
     ["backtest.allow_short", "فروش استقراضی در بک‌تست"], ["backtest.exit_on_opposite", "خروج با سیگنال مخالف در بک‌تست"]];
   var SECRETS = [["telegramToken", "توکن ربات تلگرام (اختیاری)", "password"], ["telegramChat", "شناسه چت تلگرام", "text"],

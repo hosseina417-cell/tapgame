@@ -470,6 +470,7 @@
       item.status = status; item.exit_price = price;
       item.result_percent = round2(gross - (costPercent || 0) * (item.entry + price) / item.entry);
       item.gross_percent = round2(gross);
+      item.closed_time = c[0];
       return;
     }
   }
@@ -481,6 +482,11 @@
       .filter(function (s) { return s; });
     cfg.symbols = cfg.symbols.filter(function (s, i) { return cfg.symbols.indexOf(s) === i; });
     need(cfg.symbols.length, "لیست ارزها خالی است");
+    need(TIMEFRAMES[cfg.pump.timeframe], "تایم‌فریم پامپ نامعتبر");
+    need(Number.isInteger(cfg.pump.window) && cfg.pump.window >= 1 && cfg.pump.window <= 48, "پنجره پامپ ۱ تا ۴۸");
+    need(cfg.pump.min_change_percent > 0 && cfg.pump.volume_multiplier > 0 && cfg.pump.cooldown_hours > 0,
+      "تنظیمات پامپ باید مثبت باشد");
+    need(cfg.assistant.monthly_loss_limit_percent > 0, "حد ضرر ماهانه باید مثبت باشد");
     need(cfg.symbols.every(function (s) { return /^[A-Z0-9]+$/.test(s); }), "نماد ارز فقط حروف لاتین و عدد");
     need(TIMEFRAMES[cfg.timeframe], "تایم‌فریم نامعتبر");
     need(cfg.scan_interval_seconds >= 30, "فاصله اسکن حداقل ۳۰ ثانیه است");
@@ -682,7 +688,111 @@
     });
   }
 
-  var api = { HIGHER: HIGHER, RULES: RULES, trendSeries: trendSeries, trendAt: trendAt, allocate: allocate,
+  /* ---------- پامپ/دامپ (scanner/pump.py) ---------- */
+  var BASELINE = 96;
+  function detectPump(candles, cfg) {
+    var w = cfg.window, n = candles.length;
+    if (n < w + 30) return null;
+    var last = candles[n - 1], start = candles[n - 1 - w][4];
+    var base = candles.slice(Math.max(0, n - w - BASELINE), n - w);
+    var average = base.reduce(function (s, c) { return s + c[5]; }, 0) / base.length;
+    if (start <= 0 || average <= 0) return null;
+    var change = (last[4] / start - 1) * 100;
+    var ratio = candles.slice(n - w).reduce(function (s, c) { return s + c[5]; }, 0) / (average * w);
+    if (Math.abs(change) < cfg.min_change_percent || ratio < cfg.volume_multiplier) return null;
+    return { kind: change > 0 ? "PUMP" : "DUMP", change_percent: round2(change),
+      volume_ratio: Math.round(ratio * 10) / 10, price: last[4], time: last[0],
+      minutes: Math.floor(w * TIMEFRAMES[cfg.timeframe] / 60) };
+  }
+  function scanPump(get, cfg, symbol, clock) {
+    var p = cfg.pump, conf = Object.assign({}, cfg, { timeframe: p.timeframe });
+    return fetchCandles(get, conf, symbol, BASELINE + p.window + 1, clock).then(function (r) {
+      var e = detectPump(r.forming ? r.candles.concat([r.forming]) : r.candles, p);
+      return e ? Object.assign({ symbol: symbol }, e) : null;
+    });
+  }
+  function freshEvents(events, seen, now, hours) {
+    Object.keys(seen).forEach(function (k) { if (now - seen[k] >= hours * 3600) delete seen[k]; });
+    return events.filter(function (e) {
+      var key = e.symbol + "-" + e.kind;
+      if (key in seen) return false;
+      seen[key] = now;
+      return true;
+    });
+  }
+
+  /* ---------- استراتژی‌های کند (scanner/strategies.py) ---------- */
+  function snapshot(daily) {
+    var above = [], below = [], gains = [];
+    Object.keys(daily).forEach(function (s) {
+      var c = daily[s].map(function (k) { return k[4]; }), n = c.length;
+      if (n >= 200) (c[n - 1] > sum(c, n - 200, n) / 200 ? above : below).push(s);
+      if (n > 30) gains.push([c[n - 1] / c[n - 31] - 1, s]);
+    });
+    var on = above.indexOf("BTC") >= 0 ? true : below.indexOf("BTC") >= 0 ? false : null;
+    gains.sort(function (a, b) { return b[0] - a[0]; });
+    return { btc_on: on, above: above.sort(), below: below.sort(),
+      momentum: on ? gains.slice(0, 5).filter(function (g) { return g[0] > 0; }).map(function (g) {
+        return { symbol: g[1], gain_percent: Math.round(g[0] * 1000) / 10 };
+      }) : [] };
+  }
+
+  /* ---------- معامله کاغذی (scanner/paper.py) ---------- */
+  function paperReport(items, btcPrice, start, riskPercent, now) {
+    var closed = items.filter(function (s) {
+      return s.status !== "open" && s.result_percent !== null && s.stop_percent &&
+        (!start || (s.closed_time || 0) >= start.time);
+    }).sort(function (a, b) { return (a.closed_time || 0) - (b.closed_time || 0); });
+    function stats(group) {
+      var equity = 1, total = 0, wins = 0, n = group.length;
+      group.forEach(function (s) {
+        var r = s.result_percent / s.stop_percent;
+        equity *= 1 + riskPercent / 100 * r; total += r; if (r > 0) wins++;
+      });
+      return { trades: n, win_rate: n ? Math.round(wins / n * 1000) / 10 : 0,
+        avg_r: n ? Math.round(total / n * 1000) / 1000 : 0, return_percent: round2((equity - 1) * 100) };
+    }
+    return { week: stats(closed.filter(function (s) { return (s.closed_time || 0) >= now - 7 * 86400; })),
+      all: stats(closed), open: items.filter(function (s) { return s.status === "open"; }).length,
+      days: start ? Math.floor((now - start.time) / 86400) : 0,
+      btc_percent: start && start.btc && btcPrice ? round2((btcPrice / start.btc - 1) * 100) : null };
+  }
+
+  /* ---------- دستیار ریسک (scanner/assistant.py) ---------- */
+  function sizing(entry, stop, capital, riskPercent, costPercent, take) {
+    if (!(entry > 0 && stop > 0 && entry !== stop && capital > 0 && riskPercent > 0))
+      throw new Error("ورود و حد ضرر باید مثبت و متفاوت باشند");
+    var cost = costPercent / 100, unit = Math.abs(entry - stop) + cost * (entry + stop);
+    var q = Math.min(capital * riskPercent / 100 / unit, capital / entry);
+    return { side: stop < entry ? "BUY" : "SELL", quantity: q, notional: q * entry, max_loss: q * unit,
+      risk_reward: take ? round2((Math.abs(take - entry) - cost * (entry + take)) / unit) : null };
+  }
+  function tradePnl(t, exit, costPercent) {
+    var d = t.side === "BUY" ? 1 : -1;
+    return (exit - t.entry) * d * t.quantity - costPercent / 100 * t.quantity * (t.entry + exit);
+  }
+  function monthPnl(trades, now) {
+    function month(ts) { return new Date(ts * 1000).toISOString().slice(0, 7); }
+    return trades.reduce(function (s, t) {
+      return s + (t.closed && month(t.closed) === month(now) ? t.pnl : 0);
+    }, 0);
+  }
+  function checkAlerts(alerts, prices) {
+    var hit = [];
+    alerts.forEach(function (a) {
+      var p = prices[a.symbol];
+      if (a.done || p === undefined) return;
+      if (a.direction === "above" ? p >= a.price : p <= a.price) {
+        a.done = true;
+        hit.push(Object.assign({ current: p }, a));
+      }
+    });
+    return hit;
+  }
+
+  var api = { detectPump: detectPump, scanPump: scanPump, freshEvents: freshEvents, snapshot: snapshot,
+    paperReport: paperReport, sizing: sizing, tradePnl: tradePnl, monthPnl: monthPnl,
+    checkAlerts: checkAlerts, HIGHER: HIGHER, RULES: RULES, trendSeries: trendSeries, trendAt: trendAt, allocate: allocate,
     staleReason: staleReason, freshness: freshness, symbolTrades: symbolTrades, filterSeries: filterSeries,
     report: report, middle: middle, fetchTrend: fetchTrend, scanSymbol: scanSymbol, TIMEFRAMES: TIMEFRAMES, sma: sma, ema: ema, rsi: rsi, atr: atr, compute: compute,
     evaluate: evaluate, levels: levels, positionSize: positionSize, adjust: adjust, analyze: analyze,

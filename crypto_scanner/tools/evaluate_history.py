@@ -48,7 +48,7 @@ VARIANTS = [
 
 
 def main(folder):
-    symbols = config.DEFAULTS["symbols"]
+    symbols = config.DEFAULTS["symbols"][:20]  # سنجش سیگنال‌ها روی ۲۰ ارز اصلی
     cache = {}
 
     def data(symbol, timeframe):
