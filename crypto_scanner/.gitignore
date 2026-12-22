@@ -1,6 +1,7 @@
 secrets.env
 results/
 __pycache__/
-.buildozer/
-bin/
-release_apk/
+android/build/
+android/release.keystore
+android/keystore.pass
+node_modules/

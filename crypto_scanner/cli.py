@@ -31,7 +31,7 @@ def setup_logging(folder, verbose):
 def run_scan(cfg, scanner, journal):
     result = scanner.scan_once()
     new = journal.add(result["signals"])
-    journal.update(result["candles"])
+    journal.update(result["candles"], cfg["timeframe"])
     journal.save()
     output.record(cfg, HERE, result, new)
     print(output.render(result))

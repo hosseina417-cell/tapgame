@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>اسکنر کریپتو</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>اسکنر کریپتو</h1>
+  <div class="risk">فقط آموزشی؛ سود تضمین نمی‌شود. معامله خودکار ندارد.</div>
+  <div id="status">آماده</div>
+  <div class="row">
+    <button id="scan" class="primary">اسکن الان</button>
+    <button id="auto">توقف اسکن خودکار</button>
+  </div>
+</header>
+<main id="page"></main>
+<nav>
+  <button data-tab="signals">سیگنال‌ها</button>
+  <button data-tab="market">بازار</button>
+  <button data-tab="journal">دفتر</button>
+  <button data-tab="backtest">بک‌تست</button>
+  <button data-tab="settings">تنظیمات</button>
+</nav>
+<div id="modal" hidden><div class="sheet"><div id="modal-body"></div><button id="modal-close" class="primary">بستن</button></div></div>
+<script src="defaults.js"></script>
+<script src="core.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

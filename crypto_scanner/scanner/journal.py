@@ -36,20 +36,22 @@ class Journal:
             self.items = self.items[-self.MAX_ITEMS:]
             return new
 
-    def update(self, candle_map):
+    def update(self, candle_map, timeframe=None):
         """وضعیت سیگنال‌های باز را با کندل‌های بعد از سیگنال به‌روز می‌کند."""
         with self._lock:
             for item in self.items:
-                if item["status"] != "open":
+                if item["status"] != "open" or \
+                        (timeframe and item.get("timeframe", timeframe) != timeframe):
                     continue
                 candles = candle_map.get(item["symbol"])
                 if candles:
                     _resolve(item, candles, self.max_holding_bars)
 
     def stats(self):
-        closed = [s for s in self.items if s["status"] != "open"]
-        wins = sum(1 for s in closed if (s["result_percent"] or 0) > 0)
-        return {"open": len(self.items) - len(closed), "closed": len(closed), "wins": wins,
+        done = [s for s in self.items if s["status"] != "open"]
+        closed = [s for s in done if s["result_percent"] is not None]  # نتیجه نامعلوم حساب نمی‌شود
+        wins = sum(1 for s in closed if s["result_percent"] > 0)
+        return {"open": len(self.items) - len(done), "closed": len(closed), "wins": wins,
                 "win_rate": round(wins / len(closed) * 100, 1) if closed else 0.0}
 
     def save(self):
@@ -63,6 +65,10 @@ class Journal:
 
 def _resolve(item, candles, max_bars):
     d = 1 if item["side"] == "BUY" else -1
+    if candles[0].time > item["candle_close_time"]:
+        # بخشی از تاریخچه بعد از سیگنال در دسترس نیست؛ نتیجه قابل تعیین نیست
+        item["status"] = "expired"
+        return
     # فقط کندل‌هایی که بعد از بسته‌شدن کندل سیگنال باز شده‌اند
     later = [c for c in candles if c.time >= item["candle_close_time"]]
     for n, c in enumerate(later, 1):

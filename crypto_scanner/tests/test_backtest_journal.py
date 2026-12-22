@@ -63,3 +63,14 @@ def test_csv_appends_with_single_header(tmp_path):
     output.write_csv(path, [s], 0)
     lines = open(path, encoding="utf-8-sig").read().strip().splitlines()
     assert len(lines) == 3 and lines[0].startswith("logged_at,")
+
+
+def test_journal_ignores_other_timeframe_and_missing_history(tmp_path):
+    j = Journal(str(tmp_path / "j.json"))
+    j.add([sig(timeframe="4h")])
+    later = [Candle(100, 100, 111, 99, 110, 1)]
+    j.update({"BTC": later}, "1h")
+    assert j.items[0]["status"] == "open"
+    j.update({"BTC": [Candle(5000, 100, 111, 99, 110, 1)]}, "4h")
+    assert j.items[0]["status"] == "expired" and j.items[0]["result_percent"] is None
+    assert j.stats()["closed"] == 0 and j.stats()["open"] == 0
