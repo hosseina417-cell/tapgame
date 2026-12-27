@@ -1,0 +1,692 @@
+//@version=5
+// =============================================================================
+// PourSamadi SP2L + Pro BTB + MicroMAP | Crypto
+// Pine Script v5 — TradingView Indicator
+// =============================================================================
+// استراتژی محمدعلی پورصمدی (PourSamadi) برای بازار کریپتو
+//
+// چرخه اسپایک (SP2L = Spike - 2nd Leg - Level):
+//   1) اسپایک قوی و گپ‌دار (P-Gap) با بدنه بزرگ
+//   2) پولبک کوتاه بدون از دست دادن روند
+//   3) لگ دوم: شکست سقف/کف پولبک در جهت اسپایک
+//   4) حد ضرر پشت مبدأ اسپایک؛ تارگت ۱:R1 و ۱:R2؛ انتقال استاپ به BE
+//
+// Pro BTB (Back To Breakeven):
+//   شکست معتبر سطح کلیدی → بازگشت به سطح شکست (Breakeven) → تأیید و ورود
+//
+// MicroMAP:
+//   اسپایک + میکروکانال خلاف‌روند (کندل‌های کوچک) → تا ۳ تلاش ورود
+//   پس از ۳ استاپ، ستاپ کاملاً باطل می‌شود
+//
+// نکات فنی نسخه ۲:
+//   - بدون ری‌پینت: سیگنال‌ها فقط روی کندل بسته‌شده (confirmed)
+//   - فیلتر روند تایم‌فریم بالاتر (HTF) با request.security بدون lookahead
+//   - حد ضرر و تارگت بر اساس ATR (مناسب نوسان کریپتو)
+//   - آمار درست: هر معامله یک‌بار شمرده می‌شود (W / L / Breakeven)
+//   - توابع فقط محاسبات خالص انجام می‌دهند؛ تغییر متغیرهای سراسری در
+//     محدوده سراسری انجام می‌شود (پاین اجازه تغییر سراسری از داخل تابع را نمی‌دهد)
+//
+// سلب مسئولیت: معامله کریپتو پرریسک است. این اندیکاتور توصیه مالی نیست.
+// =============================================================================
+
+indicator("PourSamadi SP2L + Pro BTB + MicroMAP | Crypto",
+    shorttitle="PourSamadi Crypto",
+    overlay=true,
+    max_bars_back=500,
+    max_lines_count=200,
+    max_boxes_count=100,
+    max_labels_count=200,
+    dynamic_requests=true)
+
+// =============================================================================
+// INPUTS
+// =============================================================================
+gSpike = "1) Spike — SP2L"
+gPull  = "2) Pullback / MicroMAP"
+gBTB   = "3) Pro BTB"
+gTrend = "4) Trend Filter"
+gRisk  = "5) Risk & Targets"
+gVis   = "6) Display & Alerts"
+
+// --- Spike (SP2L) ---
+minSpikeBars = input.int(3, "Min Spike Bars", minval=2, maxval=6, group=gSpike, tooltip="حداقل کندل‌های متوالی هم‌جهت برای اسپایک معتبر")
+spikeBodyMin = input.float(65.0, "Min Body Ratio %", minval=50.0, maxval=95.0, step=1.0, group=gSpike, tooltip="نسبت بدنه به کل کندل — اسپایک باید بدنه‌دار باشد")
+atrLen       = input.int(14, "ATR Length", minval=5, maxval=50, group=gSpike)
+spikeATRmult = input.float(1.2, "Spike Range >= ATR x", minval=0.5, maxval=4.0, step=0.1, group=gSpike, tooltip="رنج کندل اسپایک نسبت به ATR")
+useGap       = input.bool(true, "Require P-Gap (Gap Pressure)", group=gSpike, tooltip="شرط اعتبار SP2L: وجود گپ فشار")
+gapMinATR    = input.float(0.15, "Min Gap (ATR x)", minval=0.0, maxval=2.0, step=0.05, group=gSpike)
+useVol       = input.bool(false, "Volume Filter", group=gSpike, tooltip="فقط اگر صرافی حجم معتبر می‌دهد فعال کنید")
+volLen       = input.int(20, "Volume SMA Length", minval=5, maxval=100, group=gSpike)
+volMult      = input.float(1.2, "Volume >= SMA x", minval=1.0, maxval=5.0, step=0.1, group=gSpike)
+dojiBodyMax  = input.float(10.0, "Doji Body Ratio %", minval=3.0, maxval=30.0, step=1.0, group=gSpike)
+maxDojiPct   = input.float(34.0, "Max Doji % in Spike", minval=0.0, maxval=100.0, step=1.0, group=gSpike)
+
+// --- Pullback / MicroMAP ---
+minPullBars   = input.int(1, "Min Pullback Bars", minval=1, maxval=5, group=gPull)
+maxPullBars   = input.int(8, "Max Pullback Bars", minval=3, maxval=20, group=gPull, tooltip="اگر پولبک طولانی شود ستاپ باطل است")
+maxRetrace    = input.float(0.618, "Max Retrace of Spike Leg", minval=0.3, maxval=0.9, step=0.01, group=gPull, tooltip="پولبک نباید بیش از این نسبت از لگ اسپایک را برگرداند")
+useMicroMAP   = input.bool(true, "Enable MicroMAP", group=gPull, tooltip="میکروکانال خلاف‌روند + حداکثر ۳ تلاش ورود")
+microAttempts = input.int(3, "MicroMAP Max Attempts", minval=1, maxval=3, group=gPull)
+useMicroFil   = input.bool(true, "MicroMAP Small-Candle Filter", group=gPull, tooltip="کندل‌های پولبک باید کوچک‌تر از کندل اسپایک باشند")
+microBodyMax  = input.float(0.6, "Micro Candle <= Spike Body x", minval=0.2, maxval=1.0, step=0.05, group=gPull)
+useInsideBar  = input.bool(false, "Require Inside-Bar Confirmation", group=gPull, tooltip="حداقل یک کندل اینمبار در پولبک")
+entryBodyMin  = input.float(50.0, "Entry Body Ratio %", minval=30.0, maxval=90.0, step=1.0, group=gPull, tooltip="کندل ورود باید بدنه‌دار باشد")
+
+// --- Pro BTB ---
+useBTB        = input.bool(true, "Enable Pro BTB", group=gBTB)
+btbLookback   = input.int(20, "Breakout Lookback", minval=10, maxval=100, group=gBTB, tooltip="سطح شکست از بالاترین/پایین‌ترین N کندل قبل")
+btbRetestMax  = input.int(10, "Max Bars for Retest", minval=3, maxval=30, group=gBTB)
+btbTolerance  = input.float(0.3, "Retest Tolerance (ATR x)", minval=0.05, maxval=1.5, step=0.05, group=gBTB, tooltip="ناحیه مجاز بازگشت به سطح شکست")
+btbBodyMin    = input.float(50.0, "Breakout Body Ratio %", minval=30.0, maxval=90.0, step=1.0, group=gBTB)
+btbEntryMode  = input.string("Touch & Confirm", "BTB Entry Mode", options=["Touch & Confirm", "Close Confirm"], group=gBTB)
+
+// --- Trend ---
+useHTF        = input.bool(true, "HTF Trend Filter", group=gTrend, tooltip="ورود فقط هم‌جهت با روند تایم‌فریم بالاتر")
+htfTF         = input.timeframe("240", "HTF Timeframe", group=gTrend, tooltip="برای اسکالپ 15m پیشنهاد: 60 یا 240")
+htfFast       = input.int(20, "HTF EMA Fast", minval=5, maxval=100, group=gTrend)
+htfSlow       = input.int(50, "HTF EMA Slow", minval=10, maxval=200, group=gTrend)
+useEMA        = input.bool(true, "Chart EMA Filter", group=gTrend)
+emaLen        = input.int(60, "EMA Length", minval=10, maxval=200, group=gTrend)
+tradeDir      = input.string("Both", "Trade Direction", options=["Both", "Long Only", "Short Only"], group=gTrend)
+
+// --- Risk ---
+rr1           = input.float(1.0, "TP1 R:R", minval=0.5, maxval=5.0, step=0.1, group=gRisk)
+rr2           = input.float(2.0, "TP2 R:R", minval=1.0, maxval=10.0, step=0.1, group=gRisk)
+slBuffer      = input.float(0.10, "SL Buffer (ATR x)", minval=0.0, maxval=1.0, step=0.05, group=gRisk)
+maxRiskATR    = input.float(5.0, "Max Risk (ATR x)", minval=2.0, maxval=15.0, step=0.5, group=gRisk, tooltip="اگر ریسک بیش از این باشد ستاپ نامعتبر است")
+moveToBE      = input.bool(true, "Move SL to BE after TP1", group=gRisk, tooltip="منطق Pro BTB: پس از TP1 استاپ به نقطه ورود منتقل می‌شود")
+
+// --- Display ---
+showSpike     = input.bool(true, "Show Spike Markers", group=gVis)
+showBTB       = input.bool(true, "Show BTB Level", group=gVis)
+showSLTP      = input.bool(true, "Show Entry / SL / TP", group=gVis)
+showDash      = input.bool(true, "Show Dashboard", group=gVis)
+noRepaint     = input.bool(true, "Confirmed Bars Only (No Repaint)", group=gVis)
+alertsOn      = input.bool(true, "Enable Alerts", group=gVis)
+
+// =============================================================================
+// PURE HELPER FUNCTIONS  (only calculations; they never touch global vars)
+// =============================================================================
+f_bodyRatio(o, h, l, c) =>
+    r = h - l
+    r <= 0 ? 100.0 : math.abs(c - o) / r * 100.0
+
+f_isDoji(o, h, l, c, thr) =>
+    f_bodyRatio(o, h, l, c) <= thr
+
+f_strongBull(o, h, l, c, bodyMin, atrMult, atr) =>
+    c > o and f_bodyRatio(o, h, l, c) >= bodyMin and (h - l) >= atr * atrMult
+
+f_strongBear(o, h, l, c, bodyMin, atrMult, atr) =>
+    c < o and f_bodyRatio(o, h, l, c) >= bodyMin and (h - l) >= atr * atrMult
+
+f_gapUp(l0, h2, atr, minAtr) =>
+    not na(l0) and not na(h2) and not na(atr) and (l0 - h2) > atr * minAtr
+
+f_gapDown(h0, l2, atr, minAtr) =>
+    not na(h0) and not na(l2) and not na(atr) and (l2 - h0) > atr * minAtr
+
+f_fmt(p) =>
+    str.tostring(p, format.mintick)
+
+f_posLabel(dir, src, e, s, t1, t2) =>
+    src + (dir == 1 ? " LONG" : " SHORT") + "\n@ " + f_fmt(e) + "\nSL " + f_fmt(s) + "\nTP1 " + f_fmt(t1) + "  TP2 " + f_fmt(t2)
+
+// =============================================================================
+// BASE SERIES
+// =============================================================================
+atr     = ta.atr(atrLen)
+ema     = ta.ema(close, emaLen)
+volSMA  = ta.sma(volume, volLen)
+confBar = not noRepaint or barstate.isconfirmed
+
+// HTF trend — no lookahead, no repaint
+htfEmaF = request.security(syminfo.tickerid, htfTF, ta.ema(close, htfFast), gaps=barmerge.gaps_off, lookahead=barmerge.lookahead_off)
+htfEmaS = request.security(syminfo.tickerid, htfTF, ta.ema(close, htfSlow), gaps=barmerge.gaps_off, lookahead=barmerge.lookahead_off)
+htfBull = not na(htfEmaF) and not na(htfEmaS) and htfEmaF > htfEmaS
+htfBear = not na(htfEmaF) and not na(htfEmaS) and htfEmaF < htfEmaS
+
+htfLongOK  = not useHTF or na(htfEmaF) or na(htfEmaS) or htfBull
+htfShortOK = not useHTF or na(htfEmaF) or na(htfEmaS) or htfBear
+
+allowLong  = (tradeDir != "Short Only") and htfLongOK  and (not useEMA or (not na(ema) and close > ema))
+allowShort = (tradeDir != "Long Only")  and htfShortOK and (not useEMA or (not na(ema) and close < ema))
+
+volOK = not useVol or na(volume) or na(volSMA) or volume >= volSMA * volMult
+
+// =============================================================================
+// STATE VARIABLES
+// =============================================================================
+// Spike run tracking
+var int   bullRun        = 0
+var int   bearRun        = 0
+var float bullRunLow     = na
+var float bearRunHigh    = na
+var bool  bullGap        = false
+var bool  bearGap        = false
+var int   bullDoji       = 0
+var int   bearDoji       = 0
+var float bullBodySum    = 0.0
+var float bearBodySum    = 0.0
+
+// Setup state machine: 0 = Idle, 1 = SP2L pullback, 2 = BTB retest, 3 = In position
+var int   state          = 0
+var int   stateDir       = 0
+var string stateSource   = ""
+var float spikeHigh      = na
+var float spikeLow       = na
+var float spikeBodyAvg   = na
+var int   pullBars       = 0
+var float pbHigh         = na
+var float pbLow          = na
+var float pbBodySum      = 0.0
+var int   insideBars     = 0
+var int   attempts       = 1
+
+// Position
+var float entry          = na
+var float sl             = na
+var float tp1            = na
+var float tp2            = na
+var int   entryBar       = -1
+var bool  tp1Hit         = false
+var bool  beMoved        = false
+
+// BTB
+var float btbLevel       = na
+var float btbBreakHigh   = na
+var float btbBreakLow    = na
+var int   btbWait        = 0
+
+// Stats
+var int    nLong         = 0
+var int    nShort        = 0
+var int    nWin          = 0
+var int    nLoss         = 0
+var int    nScratch      = 0
+var string lastSpike     = "—"
+var string lastSetup     = "Idle"
+var string closeReason   = ""
+
+// Drawing objects (only the last ones are kept)
+var line   lnEntry       = na
+var line   lnSL          = na
+var line   lnTP1         = na
+var line   lnTP2         = na
+var box    bxRisk        = na
+var box    bxReward      = na
+var label  lbPos         = na
+var line   lnBTB         = na
+var label  lbBTB         = na
+var label  lbSpike       = na
+var bool   needCleanup   = false
+
+// =============================================================================
+// SPIKE DETECTION (SP2L)
+// =============================================================================
+strongBull = f_strongBull(open, high, low, close, spikeBodyMin, spikeATRmult, atr)
+strongBear = f_strongBear(open, high, low, close, spikeBodyMin, spikeATRmult, atr)
+isDojiBar  = f_isDoji(open, high, low, close, dojiBodyMax)
+gapUpNow   = f_gapUp(low, high[2], atr, gapMinATR)
+gapDownNow = f_gapDown(high, low[2], atr, gapMinATR)
+
+if strongBull
+    if bullRun == 0
+        bullRunLow  := low
+        bullGap     := false
+        bullDoji    := 0
+        bullBodySum := 0.0
+    bullRun     += 1
+    bullBodySum += math.abs(close - open)
+    if gapUpNow
+        bullGap := true
+    if isDojiBar
+        bullDoji += 1
+else
+    bullRun     := 0
+    bullBodySum := 0.0
+
+if strongBear
+    if bearRun == 0
+        bearRunHigh  := high
+        bearGap      := false
+        bearDoji     := 0
+        bearBodySum  := 0.0
+    bearRun     += 1
+    bearBodySum += math.abs(close - open)
+    if gapDownNow
+        bearGap := true
+    if isDojiBar
+        bearDoji += 1
+else
+    bearRun     := 0
+    bearBodySum := 0.0
+
+bullDojiOK = bullRun > 0 and (bullDoji / bullRun) * 100.0 <= maxDojiPct
+bearDojiOK = bearRun > 0 and (bearDoji / bearRun) * 100.0 <= maxDojiPct
+
+spikeBull = confBar and state == 0 and bullRun == minSpikeBars and bullDojiOK and volOK and (not useGap or bullGap)
+spikeBear = confBar and state == 0 and bearRun == minSpikeBars and bearDojiOK and volOK and (not useGap or bearGap)
+
+// =============================================================================
+// SPIKE TRIGGER -> WAIT FOR PULLBACK
+// =============================================================================
+if spikeBull
+    state        := 1
+    stateDir     := 1
+    stateSource  := "SP2L"
+    spikeHigh    := high
+    spikeLow     := nz(bullRunLow, low)
+    spikeBodyAvg := bullRun > 0 ? bullBodySum / bullRun : na
+    pullBars     := 0
+    pbHigh       := high
+    pbLow        := low
+    pbBodySum    := 0.0
+    insideBars   := 0
+    attempts     := 1
+    lastSpike    := "Bull Spike @ " + f_fmt(close)
+    lastSetup    := "Waiting Pullback (Bull)"
+    if showSpike
+        if not na(lbSpike)
+            label.delete(lbSpike)
+        lbSpike := label.new(bar_index, low, "SPIKE", xloc=xloc.bar_index, yloc=yloc.price, style=label.style_label_up, color=color.new(color.green, 0), textcolor=color.white, size=size.small)
+
+if spikeBear
+    state        := 1
+    stateDir     := -1
+    stateSource  := "SP2L"
+    spikeHigh    := high
+    spikeLow     := low
+    spikeBodyAvg := bearRun > 0 ? bearBodySum / bearRun : na
+    pullBars     := 0
+    pbHigh       := high
+    pbLow        := low
+    pbBodySum    := 0.0
+    insideBars   := 0
+    attempts     := 1
+    lastSpike    := "Bear Spike @ " + f_fmt(close)
+    lastSetup    := "Waiting Pullback (Bear)"
+    if showSpike
+        if not na(lbSpike)
+            label.delete(lbSpike)
+        lbSpike := label.new(bar_index, high, "SPIKE", xloc=xloc.bar_index, yloc=yloc.price, style=label.style_label_down, color=color.new(color.red, 0), textcolor=color.white, size=size.small)
+
+// =============================================================================
+// PULLBACK + SECOND LEG ENTRY (SP2L / MicroMAP)
+// =============================================================================
+if state == 1 and not spikeBull and not spikeBear
+    // extremes BEFORE this bar — used for the second-leg breakout trigger
+    prevHigh = pbHigh
+    prevLow  = pbLow
+
+    pullBars  += 1
+    pbHigh    := math.max(nz(pbHigh, high), high)
+    pbLow     := math.min(nz(pbLow, low), low)
+    curBody   = math.abs(close - open)
+    pbBodySum += curBody
+    if not na(high[1]) and not na(low[1]) and high <= high[1] and low >= low[1]
+        insideBars += 1
+
+    leg    = spikeHigh - spikeLow
+    retr   = na
+    if not na(leg) and leg > 0 and not na(pbHigh) and not na(pbLow)
+        retr := stateDir == 1 ? (spikeHigh - pbLow) / leg : (pbHigh - spikeLow) / leg
+
+    // MicroMAP: pullback candles (excluding the current breakout bar) must be small
+    pbAvgBody = pullBars > 1 ? (pbBodySum - curBody) / (pullBars - 1) : 0.0
+    microBad  = useMicroMAP and useMicroFil and not na(spikeBodyAvg) and pullBars > 1 and pbAvgBody > spikeBodyAvg * microBodyMax
+
+    tooDeep = not na(retr) and retr > maxRetrace
+    tooLong = pullBars > maxPullBars
+
+    if tooDeep or tooLong or microBad
+        state      := 0
+        closeReason := "Invalid"
+        lastSetup  := tooDeep ? "Invalid: Deep Retrace" : tooLong ? "Invalid: Long Pullback" : "Invalid: Micro Candle Too Big"
+        needCleanup := true
+    else
+        bodyOK = f_bodyRatio(open, high, low, close) >= entryBodyMin
+        trig = false
+        if stateDir == 1
+            trig := pullBars >= minPullBars and close > prevHigh and close > open and bodyOK
+        else
+            trig := pullBars >= minPullBars and close < prevLow and close < open and bodyOK
+        if useInsideBar
+            trig := trig and insideBars > 0
+
+        if trig and confBar and state == 1 and ((stateDir == 1 and allowLong) or (stateDir == -1 and allowShort))
+            e    = close
+            s    = stateDir == 1 ? spikeLow - atr * slBuffer : spikeHigh + atr * slBuffer
+            risk = stateDir == 1 ? e - s : s - e
+            if risk > 0 and risk <= atr * maxRiskATR
+                t1 = stateDir == 1 ? e + risk * rr1 : e - risk * rr1
+                t2 = stateDir == 1 ? e + risk * rr2 : e - risk * rr2
+                src = useMicroMAP ? "MicroMAP" : "SP2L"
+                entry    := e
+                sl       := s
+                tp1      := t1
+                tp2      := t2
+                entryBar := bar_index
+                tp1Hit   := false
+                beMoved  := false
+                state    := 3
+                stateSource := src
+                if stateDir == 1
+                    nLong += 1
+                else
+                    nShort += 1
+                lastSetup := src + (stateDir == 1 ? " LONG @ " : " SHORT @ ") + f_fmt(e)
+            else
+                state      := 0
+                closeReason := "Invalid"
+                lastSetup  := "Invalid: Risk Too Large"
+                needCleanup := true
+
+// =============================================================================
+// PRO BTB — BREAKOUT DETECTION
+// =============================================================================
+resistance = ta.highest(high, btbLookback)[1]
+support    = ta.lowest(low, btbLookback)[1]
+
+btbBull = useBTB and confBar and state == 0 and not na(resistance) and close > resistance and close > open and f_bodyRatio(open, high, low, close) >= btbBodyMin and volOK
+btbBear = useBTB and confBar and state == 0 and not na(support) and close < support and close < open and f_bodyRatio(open, high, low, close) >= btbBodyMin and volOK
+
+if btbBull
+    state        := 2
+    stateDir     := 1
+    stateSource  := "Pro BTB"
+    btbLevel     := close
+    btbBreakHigh := high
+    btbBreakLow  := low
+    btbWait      := 0
+    lastSetup    := "BTB Bull Breakout — Waiting Retest"
+    if showBTB
+        if not na(lnBTB)
+            line.delete(lnBTB)
+        if not na(lbBTB)
+            label.delete(lbBTB)
+        lnBTB := line.new(bar_index, close, bar_index + 1, close, xloc=xloc.bar_index, extend=extend.right, color=color.new(color.teal, 0), style=line.style_dashed, width=2)
+        lbBTB := label.new(bar_index, close, "BTB " + f_fmt(close), xloc=xloc.bar_index, yloc=yloc.price, style=label.style_label_left, color=color.new(color.teal, 0), textcolor=color.white, size=size.small)
+
+if btbBear
+    state        := 2
+    stateDir     := -1
+    stateSource  := "Pro BTB"
+    btbLevel     := close
+    btbBreakHigh := high
+    btbBreakLow  := low
+    btbWait      := 0
+    lastSetup    := "BTB Bear Breakout — Waiting Retest"
+    if showBTB
+        if not na(lnBTB)
+            line.delete(lnBTB)
+        if not na(lbBTB)
+            label.delete(lbBTB)
+        lnBTB := line.new(bar_index, close, bar_index + 1, close, xloc=xloc.bar_index, extend=extend.right, color=color.new(color.maroon, 0), style=line.style_dashed, width=2)
+        lbBTB := label.new(bar_index, close, "BTB " + f_fmt(close), xloc=xloc.bar_index, yloc=yloc.price, style=label.style_label_left, color=color.new(color.maroon, 0), textcolor=color.white, size=size.small)
+
+// =============================================================================
+// PRO BTB — RETEST + CONFIRMATION ENTRY
+// =============================================================================
+if state == 2 and not btbBull and not btbBear
+    btbWait += 1
+    tol = atr * btbTolerance
+    if btbWait > btbRetestMax
+        state      := 0
+        closeReason := "Invalid"
+        lastSetup  := "BTB Expired (No Retest)"
+        needCleanup := true
+    else if stateDir == 1
+        if close < btbLevel - tol * 2.0
+            state      := 0
+            closeReason := "Invalid"
+            lastSetup  := "BTB Invalid: Deep Break"
+            needCleanup := true
+        else
+            touched = low <= btbLevel + tol and high >= btbLevel - tol
+            holds   = close > btbLevel - tol * 0.5
+            closeOK = close > btbLevel and close > open
+            bodyOK  = f_bodyRatio(open, high, low, close) >= btbBodyMin
+            touchOK = btbEntryMode == "Close Confirm" or touched
+            if touchOK and holds and closeOK and bodyOK and allowLong and confBar
+                e    = close
+                s    = btbBreakLow - atr * slBuffer
+                risk = e - s
+                if risk > 0 and risk <= atr * maxRiskATR
+                    entry    := e
+                    sl       := s
+                    tp1      := e + risk * rr1
+                    tp2      := e + risk * rr2
+                    entryBar := bar_index
+                    tp1Hit   := false
+                    beMoved  := false
+                    state    := 3
+                    stateSource := "Pro BTB"
+                    nLong += 1
+                    lastSetup := "Pro BTB LONG @ " + f_fmt(e)
+                else
+                    state      := 0
+                    closeReason := "Invalid"
+                    lastSetup  := "BTB Invalid: Risk Too Large"
+                    needCleanup := true
+    else if stateDir == -1
+        if close > btbLevel + tol * 2.0
+            state      := 0
+            closeReason := "Invalid"
+            lastSetup  := "BTB Invalid: Deep Break"
+            needCleanup := true
+        else
+            touched = low <= btbLevel + tol and high >= btbLevel - tol
+            holds   = close < btbLevel + tol * 0.5
+            closeOK = close < btbLevel and close < open
+            bodyOK  = f_bodyRatio(open, high, low, close) >= btbBodyMin
+            touchOK = btbEntryMode == "Close Confirm" or touched
+            if touchOK and holds and closeOK and bodyOK and allowShort and confBar
+                e    = close
+                s    = btbBreakHigh + atr * slBuffer
+                risk = s - e
+                if risk > 0 and risk <= atr * maxRiskATR
+                    entry    := e
+                    sl       := s
+                    tp1      := e - risk * rr1
+                    tp2      := e - risk * rr2
+                    entryBar := bar_index
+                    tp1Hit   := false
+                    beMoved  := false
+                    state    := 3
+                    stateSource := "Pro BTB"
+                    nShort += 1
+                    lastSetup := "Pro BTB SHORT @ " + f_fmt(e)
+                else
+                    state      := 0
+                    closeReason := "Invalid"
+                    lastSetup  := "BTB Invalid: Risk Too Large"
+                    needCleanup := true
+
+// =============================================================================
+// DRAW POSITION (runs once, on the entry bar)
+// =============================================================================
+if state == 3 and entryBar == bar_index and showSLTP
+    if not na(lnEntry)
+        line.delete(lnEntry)
+    if not na(lnSL)
+        line.delete(lnSL)
+    if not na(lnTP1)
+        line.delete(lnTP1)
+    if not na(lnTP2)
+        line.delete(lnTP2)
+    if not na(bxRisk)
+        box.delete(bxRisk)
+    if not na(bxReward)
+        box.delete(bxReward)
+    if not na(lbPos)
+        label.delete(lbPos)
+    lnEntry := line.new(bar_index, entry, bar_index + 1, entry, xloc=xloc.bar_index, extend=extend.right, color=color.new(color.blue, 0), style=line.style_solid, width=1)
+    lnSL    := line.new(bar_index, sl, bar_index + 1, sl, xloc=xloc.bar_index, extend=extend.right, color=color.new(color.red, 0), style=line.style_dashed, width=1)
+    lnTP1   := line.new(bar_index, tp1, bar_index + 1, tp1, xloc=xloc.bar_index, extend=extend.right, color=color.new(color.green, 0), style=line.style_dashed, width=1)
+    lnTP2   := line.new(bar_index, tp2, bar_index + 1, tp2, xloc=xloc.bar_index, extend=extend.right, color=color.new(color.green, 30), style=line.style_dotted, width=1)
+    if stateDir == 1
+        bxRisk   := box.new(bar_index, entry, bar_index + 20, sl, xloc=xloc.bar_index, bgcolor=color.new(color.red, 88), border_color=color.new(color.red, 60))
+        bxReward := box.new(bar_index, tp1, bar_index + 20, entry, xloc=xloc.bar_index, bgcolor=color.new(color.green, 88), border_color=color.new(color.green, 60))
+    else
+        bxRisk   := box.new(bar_index, sl, bar_index + 20, entry, xloc=xloc.bar_index, bgcolor=color.new(color.red, 88), border_color=color.new(color.red, 60))
+        bxReward := box.new(bar_index, entry, bar_index + 20, tp1, xloc=xloc.bar_index, bgcolor=color.new(color.green, 88), border_color=color.new(color.green, 60))
+    lbPos := label.new(bar_index, entry, f_posLabel(stateDir, stateSource, entry, sl, tp1, tp2), xloc=xloc.bar_index, yloc=yloc.price, style=label.style_label_left, color=color.new(color.blue, 80), textcolor=color.white, size=size.small)
+
+// =============================================================================
+// POSITION OUTCOME TRACKING (TP1 -> BE, TP2 win, SL loss / scratch)
+// =============================================================================
+if state == 3
+    if stateDir == 1
+        if high >= tp2
+            nWin += 1
+            closeReason := "TP2"
+            lastSetup   := "Closed: TP2 Hit"
+            state       := 0
+            needCleanup := true
+        else if low <= sl
+            if tp1Hit and beMoved
+                nScratch  += 1
+                closeReason := "BE"
+                lastSetup   := "Closed: Breakeven"
+            else
+                nLoss     += 1
+                closeReason := "SL"
+                lastSetup   := "Closed: SL Hit"
+            if stateSource == "MicroMAP" and attempts < microAttempts
+                attempts  += 1
+                state     := 1
+                pullBars  := 0
+                pbHigh    := high
+                pbLow     := low
+                pbBodySum := 0.0
+                insideBars := 0
+                lastSetup := "MicroMAP Attempt " + str.tostring(attempts) + " — Waiting Re-entry"
+                needCleanup := true
+            else
+                state      := 0
+                needCleanup := true
+        else if high >= tp1 and not tp1Hit
+            tp1Hit := true
+            if moveToBE and not beMoved
+                sl      := entry
+                beMoved := true
+                if showSLTP and not na(lnSL)
+                    line.set_xy1(lnSL, bar_index, entry)
+                    line.set_xy2(lnSL, bar_index + 1, entry)
+    else
+        if low <= tp2
+            nWin += 1
+            closeReason := "TP2"
+            lastSetup   := "Closed: TP2 Hit"
+            state       := 0
+            needCleanup := true
+        else if high >= sl
+            if tp1Hit and beMoved
+                nScratch  += 1
+                closeReason := "BE"
+                lastSetup   := "Closed: Breakeven"
+            else
+                nLoss     += 1
+                closeReason := "SL"
+                lastSetup   := "Closed: SL Hit"
+            if stateSource == "MicroMAP" and attempts < microAttempts
+                attempts  += 1
+                state     := 1
+                pullBars  := 0
+                pbHigh    := high
+                pbLow     := low
+                pbBodySum := 0.0
+                insideBars := 0
+                lastSetup := "MicroMAP Attempt " + str.tostring(attempts) + " — Waiting Re-entry"
+                needCleanup := true
+            else
+                state      := 0
+                needCleanup := true
+        else if low <= tp1 and not tp1Hit
+            tp1Hit := true
+            if moveToBE and not beMoved
+                sl      := entry
+                beMoved := true
+                if showSLTP and not na(lnSL)
+                    line.set_xy1(lnSL, bar_index, entry)
+                    line.set_xy2(lnSL, bar_index + 1, entry)
+
+// =============================================================================
+// CLEANUP (single place — deletes all drawings of a closed setup)
+// =============================================================================
+if needCleanup
+    needCleanup := false
+    if not na(lnEntry)
+        line.delete(lnEntry)
+        lnEntry := na
+    if not na(lnSL)
+        line.delete(lnSL)
+        lnSL := na
+    if not na(lnTP1)
+        line.delete(lnTP1)
+        lnTP1 := na
+    if not na(lnTP2)
+        line.delete(lnTP2)
+        lnTP2 := na
+    if not na(bxRisk)
+        box.delete(bxRisk)
+        bxRisk := na
+    if not na(bxReward)
+        box.delete(bxReward)
+        bxReward := na
+    if not na(lbPos)
+        label.delete(lbPos)
+        lbPos := na
+    if not na(lnBTB)
+        line.delete(lnBTB)
+        lnBTB := na
+    if not na(lbBTB)
+        label.delete(lbBTB)
+        lbBTB := na
+
+// =============================================================================
+// PLOTS
+// =============================================================================
+plotshape(spikeBull and showSpike, title="Spike Bull", style=shape.labelup, location=location.belowbar, color=color.new(color.green, 0), textcolor=color.white, text="S", size=size.tiny)
+plotshape(spikeBear and showSpike, title="Spike Bear", style=shape.labeldown, location=location.abovebar, color=color.new(color.red, 0), textcolor=color.white, text="S", size=size.tiny)
+plotshape(state[1] == 3 and state == 0 and closeReason == "TP2" and stateDir[1] == 1, title="TP2 Long", style=shape.triangledown, location=location.abovebar, color=color.new(color.green, 0), text="TP2", size=size.tiny)
+plotshape(state[1] == 3 and state == 0 and closeReason == "TP2" and stateDir[1] == -1, title="TP2 Short", style=shape.triangleup, location=location.belowbar, color=color.new(color.green, 0), text="TP2", size=size.tiny)
+plot(ema, title="EMA", color=color.new(color.orange, 0), linewidth=1, display=useEMA ? display.all : display.none)
+
+// =============================================================================
+// DASHBOARD
+// =============================================================================
+var table dash = table.new(position.top_right, 2, 8, bgcolor=color.new(color.black, 20), border_width=1)
+
+if showDash and barstate.islast
+    totalClosed = nWin + nLoss
+    wr = totalClosed > 0 ? nWin / totalClosed * 100.0 : 0.0
+    htfTxt = not useHTF ? "Off" : htfBull ? "Bull" : htfBear ? "Bear" : "Neutral"
+    posTxt = state == 3 ? (stateDir == 1 ? "LONG " : "SHORT ") + stateSource : "None"
+    table.cell(dash, 0, 0, "PourSamadi Crypto", text_color=color.white, bgcolor=color.new(color.teal, 0), text_size=size.small)
+    table.cell(dash, 1, 0, syminfo.ticker + " " + timeframe.period, text_color=color.white, bgcolor=color.new(color.teal, 0), text_size=size.small)
+    table.cell(dash, 0, 1, "HTF Trend", text_color=color.white, text_size=size.small)
+    table.cell(dash, 1, 1, htfTxt, text_color=color.white, text_size=size.small)
+    table.cell(dash, 0, 2, "Direction", text_color=color.white, text_size=size.small)
+    table.cell(dash, 1, 2, tradeDir, text_color=color.white, text_size=size.small)
+    table.cell(dash, 0, 3, "Last Spike", text_color=color.white, text_size=size.small)
+    table.cell(dash, 1, 3, lastSpike, text_color=color.white, text_size=size.small)
+    table.cell(dash, 0, 4, "Setup", text_color=color.white, text_size=size.small)
+    table.cell(dash, 1, 4, lastSetup, text_color=color.white, text_size=size.small)
+    table.cell(dash, 0, 5, "Position", text_color=color.white, text_size=size.small)
+    table.cell(dash, 1, 5, posTxt, text_color=color.white, text_size=size.small)
+    table.cell(dash, 0, 6, "Entries L/S", text_color=color.white, text_size=size.small)
+    table.cell(dash, 1, 6, str.tostring(nLong) + " / " + str.tostring(nShort), text_color=color.white, text_size=size.small)
+    table.cell(dash, 0, 7, "W/L/BE", text_color=color.white, text_size=size.small)
+    table.cell(dash, 1, 7, str.tostring(nWin) + "/" + str.tostring(nLoss) + "/" + str.tostring(nScratch) + "  " + str.tostring(wr, "#.#") + "%", text_color=color.white, text_size=size.small)
+
+// =============================================================================
+// ALERT CONDITIONS (use the TradingView Alerts dialog)
+// =============================================================================
+alertcondition(spikeBull, title="Spike Bull", message="SPIKE BULL {{ticker}} {{interval}} @ {{close}}")
+alertcondition(spikeBear, title="Spike Bear", message="SPIKE BEAR {{ticker}} {{interval}} @ {{close}}")
+alertcondition(state == 3 and entryBar == bar_index and stateDir == 1, title="Long Entry", message="LONG Entry {{ticker}} {{interval}} @ {{close}}")
+alertcondition(state == 3 and entryBar == bar_index and stateDir == -1, title="Short Entry", message="SHORT Entry {{ticker}} {{interval}} @ {{close}}")
+alertcondition(state[1] == 3 and state == 0 and closeReason == "TP2", title="TP2 Hit", message="TP2 Hit {{ticker}} {{interval}}")
+alertcondition(state[1] == 3 and state == 0 and (closeReason == "SL" or closeReason == "BE"), title="Stopped / BE", message="Stopped {{ticker}} {{interval}}")
