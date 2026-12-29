@@ -321,7 +321,7 @@ if state == 1 and not spikeBull and not spikeBear
         insideBars += 1
 
     leg    = spikeHigh - spikeLow
-    retr   = na
+    float retr = na
     if not na(leg) and leg > 0 and not na(pbHigh) and not na(pbLow)
         retr := stateDir == 1 ? (spikeHigh - pbLow) / leg : (pbHigh - spikeLow) / leg
 
