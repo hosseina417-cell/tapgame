@@ -29,73 +29,73 @@
 // سلب مسئولیت: معامله کریپتو پرریسک است. این اندیکاتور توصیه مالی نیست.
 // =============================================================================
 
-indicator("PourSamadi SP2L + Pro BTB + MicroMAP | Crypto", shorttitle="PourSamadi Crypto", overlay=true, max_bars_back=500, max_lines_count=200, max_boxes_count=100, max_labels_count=200, dynamic_requests=true)
+indicator("پورصمدی SP2L + Pro BTB + MicroMAP | کریپتو", shorttitle="پورصمدی کریپتو", overlay=true, max_bars_back=500, max_lines_count=200, max_boxes_count=100, max_labels_count=200, dynamic_requests=true)
 
 // =============================================================================
 // INPUTS
 // =============================================================================
-gSpike = "1) Spike — SP2L"
-gPull  = "2) Pullback / MicroMAP"
-gBTB   = "3) Pro BTB"
-gTrend = "4) Trend Filter"
-gRisk  = "5) Risk & Targets"
-gVis   = "6) Display & Alerts"
+gSpike = "۱) اسپایک — SP2L"
+gPull  = "۲) پولبک / MicroMAP"
+gBTB   = "۳) Pro BTB"
+gTrend = "۴) فیلتر روند"
+gRisk  = "۵) ریسک و تارگت"
+gVis   = "۶) نمایش و هشدار"
 
 // --- Spike (SP2L) ---
-minSpikeBars = input.int(3, "Min Spike Bars", minval=2, maxval=6, group=gSpike, tooltip="حداقل کندل‌های متوالی هم‌جهت برای اسپایک معتبر")
-spikeBodyMin = input.float(65.0, "Min Body Ratio %", minval=50.0, maxval=95.0, step=1.0, group=gSpike, tooltip="نسبت بدنه به کل کندل — اسپایک باید بدنه‌دار باشد")
-atrLen       = input.int(14, "ATR Length", minval=5, maxval=50, group=gSpike)
-spikeATRmult = input.float(1.2, "Spike Range >= ATR x", minval=0.5, maxval=4.0, step=0.1, group=gSpike, tooltip="رنج کندل اسپایک نسبت به ATR")
-useGap       = input.bool(true, "Require P-Gap (Gap Pressure)", group=gSpike, tooltip="شرط اعتبار SP2L: وجود گپ فشار")
-gapMinATR    = input.float(0.15, "Min Gap (ATR x)", minval=0.0, maxval=2.0, step=0.05, group=gSpike)
-useVol       = input.bool(false, "Volume Filter", group=gSpike, tooltip="فقط اگر صرافی حجم معتبر می‌دهد فعال کنید")
-volLen       = input.int(20, "Volume SMA Length", minval=5, maxval=100, group=gSpike)
-volMult      = input.float(1.2, "Volume >= SMA x", minval=1.0, maxval=5.0, step=0.1, group=gSpike)
-dojiBodyMax  = input.float(10.0, "Doji Body Ratio %", minval=3.0, maxval=30.0, step=1.0, group=gSpike)
-maxDojiPct   = input.float(34.0, "Max Doji % in Spike", minval=0.0, maxval=100.0, step=1.0, group=gSpike)
+minSpikeBars = input.int(3, "حداقل کندل‌های اسپایک", minval=2, maxval=6, group=gSpike, tooltip="حداقل کندل‌های متوالی هم‌جهت برای اسپایک معتبر")
+spikeBodyMin = input.float(65.0, "حداقل نسبت بدنه %", minval=50.0, maxval=95.0, step=1.0, group=gSpike, tooltip="نسبت بدنه به کل کندل — اسپایک باید بدنه‌دار باشد")
+atrLen       = input.int(14, "طول ATR", minval=5, maxval=50, group=gSpike)
+spikeATRmult = input.float(1.2, "رنج اسپایک ≥ ضریب ATR", minval=0.5, maxval=4.0, step=0.1, group=gSpike, tooltip="رنج کندل اسپایک نسبت به ATR")
+useGap       = input.bool(true, "نیاز به P-Gap (فشار گپ)", group=gSpike, tooltip="شرط اعتبار SP2L: وجود گپ فشار")
+gapMinATR    = input.float(0.15, "حداقل گپ (ضریب ATR)", minval=0.0, maxval=2.0, step=0.05, group=gSpike)
+useVol       = input.bool(false, "فیلتر حجم", group=gSpike, tooltip="فقط اگر صرافی حجم معتبر می‌دهد فعال کنید")
+volLen       = input.int(20, "طول SMA حجم", minval=5, maxval=100, group=gSpike)
+volMult      = input.float(1.2, "حجم ≥ ضریب SMA", minval=1.0, maxval=5.0, step=0.1, group=gSpike)
+dojiBodyMax  = input.float(10.0, "نسبت بدنه دوجی %", minval=3.0, maxval=30.0, step=1.0, group=gSpike)
+maxDojiPct   = input.float(34.0, "حداکثر دوجی % در اسپایک", minval=0.0, maxval=100.0, step=1.0, group=gSpike)
 
 // --- Pullback / MicroMAP ---
-minPullBars   = input.int(1, "Min Pullback Bars", minval=1, maxval=5, group=gPull)
-maxPullBars   = input.int(8, "Max Pullback Bars", minval=3, maxval=20, group=gPull, tooltip="اگر پولبک طولانی شود ستاپ باطل است")
-maxRetrace    = input.float(0.618, "Max Retrace of Spike Leg", minval=0.3, maxval=0.9, step=0.01, group=gPull, tooltip="پولبک نباید بیش از این نسبت از لگ اسپایک را برگرداند")
-useMicroMAP   = input.bool(true, "Enable MicroMAP", group=gPull, tooltip="میکروکانال خلاف‌روند + حداکثر ۳ تلاش ورود")
-microAttempts = input.int(3, "MicroMAP Max Attempts", minval=1, maxval=3, group=gPull)
-useMicroFil   = input.bool(true, "MicroMAP Small-Candle Filter", group=gPull, tooltip="کندل‌های پولبک باید کوچک‌تر از کندل اسپایک باشند")
-microBodyMax  = input.float(0.6, "Micro Candle <= Spike Body x", minval=0.2, maxval=1.0, step=0.05, group=gPull)
-useInsideBar  = input.bool(false, "Require Inside-Bar Confirmation", group=gPull, tooltip="حداقل یک کندل اینمبار در پولبک")
-entryBodyMin  = input.float(50.0, "Entry Body Ratio %", minval=30.0, maxval=90.0, step=1.0, group=gPull, tooltip="کندل ورود باید بدنه‌دار باشد")
+minPullBars   = input.int(1, "حداقل کندل پولبک", minval=1, maxval=5, group=gPull)
+maxPullBars   = input.int(8, "حداکثر کندل پولبک", minval=3, maxval=20, group=gPull, tooltip="اگر پولبک طولانی شود ستاپ باطل است")
+maxRetrace    = input.float(0.618, "حداکثر بازگشت لگ اسپایک", minval=0.3, maxval=0.9, step=0.01, group=gPull, tooltip="پولبک نباید بیش از این نسبت از لگ اسپایک را برگرداند")
+useMicroMAP   = input.bool(true, "فعال‌سازی MicroMAP", group=gPull, tooltip="میکروکانال خلاف‌روند + حداکثر ۳ تلاش ورود")
+microAttempts = input.int(3, "حداکثر تلاش MicroMAP", minval=1, maxval=3, group=gPull)
+useMicroFil   = input.bool(true, "فیلتر کندل کوچک MicroMAP", group=gPull, tooltip="کندل‌های پولبک باید کوچک‌تر از کندل اسپایک باشند")
+microBodyMax  = input.float(0.6, "کندل میکرو ≤ ضریب بدنه اسپایک", minval=0.2, maxval=1.0, step=0.05, group=gPull)
+useInsideBar  = input.bool(false, "نیاز به تأیید Inside-Bar", group=gPull, tooltip="حداقل یک کندل اینمبار در پولبک")
+entryBodyMin  = input.float(50.0, "نسبت بدنه ورود %", minval=30.0, maxval=90.0, step=1.0, group=gPull, tooltip="کندل ورود باید بدنه‌دار باشد")
 
 // --- Pro BTB ---
-useBTB        = input.bool(true, "Enable Pro BTB", group=gBTB)
-btbLookback   = input.int(20, "Breakout Lookback", minval=10, maxval=100, group=gBTB, tooltip="سطح شکست از بالاترین/پایین‌ترین N کندل قبل")
-btbRetestMax  = input.int(10, "Max Bars for Retest", minval=3, maxval=30, group=gBTB)
-btbTolerance  = input.float(0.3, "Retest Tolerance (ATR x)", minval=0.05, maxval=1.5, step=0.05, group=gBTB, tooltip="ناحیه مجاز بازگشت به سطح شکست")
-btbBodyMin    = input.float(50.0, "Breakout Body Ratio %", minval=30.0, maxval=90.0, step=1.0, group=gBTB)
-btbEntryMode  = input.string("Touch & Confirm", "BTB Entry Mode", options=["Touch & Confirm", "Close Confirm"], group=gBTB)
+useBTB        = input.bool(true, "فعال‌سازی Pro BTB", group=gBTB)
+btbLookback   = input.int(20, "بازه شکست", minval=10, maxval=100, group=gBTB, tooltip="سطح شکست از بالاترین/پایین‌ترین N کندل قبل")
+btbRetestMax  = input.int(10, "حداکثر کندل برای ری‌تست", minval=3, maxval=30, group=gBTB)
+btbTolerance  = input.float(0.3, "تلورانس ری‌تست (ضریب ATR)", minval=0.05, maxval=1.5, step=0.05, group=gBTB, tooltip="ناحیه مجاز بازگشت به سطح شکست")
+btbBodyMin    = input.float(50.0, "نسبت بدنه شکست %", minval=30.0, maxval=90.0, step=1.0, group=gBTB)
+btbEntryMode  = input.string("لمس و تأیید", "حالت ورود BTB", options=["لمس و تأیید", "تأیید با کلوز"], group=gBTB)
 
 // --- Trend ---
-useHTF        = input.bool(true, "HTF Trend Filter", group=gTrend, tooltip="ورود فقط هم‌جهت با روند تایم‌فریم بالاتر")
-htfTF         = input.timeframe("240", "HTF Timeframe", group=gTrend, tooltip="برای اسکالپ 15m پیشنهاد: 60 یا 240")
-htfFast       = input.int(20, "HTF EMA Fast", minval=5, maxval=100, group=gTrend)
-htfSlow       = input.int(50, "HTF EMA Slow", minval=10, maxval=200, group=gTrend)
-useEMA        = input.bool(true, "Chart EMA Filter", group=gTrend)
-emaLen        = input.int(60, "EMA Length", minval=10, maxval=200, group=gTrend)
-tradeDir      = input.string("Both", "Trade Direction", options=["Both", "Long Only", "Short Only"], group=gTrend)
+useHTF        = input.bool(true, "فیلتر روند تایم‌فریم بالاتر", group=gTrend, tooltip="ورود فقط هم‌جهت با روند تایم‌فریم بالاتر")
+htfTF         = input.timeframe("240", "تایم‌فریم بالاتر", group=gTrend, tooltip="برای اسکالپ 15m پیشنهاد: 60 یا 240")
+htfFast       = input.int(20, "EMA سریع HTF", minval=5, maxval=100, group=gTrend)
+htfSlow       = input.int(50, "EMA کند HTF", minval=10, maxval=200, group=gTrend)
+useEMA        = input.bool(true, "فیلتر EMA چارت", group=gTrend)
+emaLen        = input.int(60, "طول EMA", minval=10, maxval=200, group=gTrend)
+tradeDir      = input.string("هر دو", "جهت معامله", options=["هر دو", "فقط خرید", "فقط فروش"], group=gTrend)
 
 // --- Risk ---
-rr1           = input.float(1.0, "TP1 R:R", minval=0.5, maxval=5.0, step=0.1, group=gRisk)
-rr2           = input.float(2.0, "TP2 R:R", minval=1.0, maxval=10.0, step=0.1, group=gRisk)
-slBuffer      = input.float(0.10, "SL Buffer (ATR x)", minval=0.0, maxval=1.0, step=0.05, group=gRisk)
-maxRiskATR    = input.float(5.0, "Max Risk (ATR x)", minval=2.0, maxval=15.0, step=0.5, group=gRisk, tooltip="اگر ریسک بیش از این باشد ستاپ نامعتبر است")
-moveToBE      = input.bool(true, "Move SL to BE after TP1", group=gRisk, tooltip="منطق Pro BTB: پس از TP1 استاپ به نقطه ورود منتقل می‌شود")
+rr1           = input.float(1.0, "نسبت TP1", minval=0.5, maxval=5.0, step=0.1, group=gRisk)
+rr2           = input.float(2.0, "نسبت TP2", minval=1.0, maxval=10.0, step=0.1, group=gRisk)
+slBuffer      = input.float(0.10, "بافر SL (ضریب ATR)", minval=0.0, maxval=1.0, step=0.05, group=gRisk)
+maxRiskATR    = input.float(5.0, "حداکثر ریسک (ضریب ATR)", minval=2.0, maxval=15.0, step=0.5, group=gRisk, tooltip="اگر ریسک بیش از این باشد ستاپ نامعتبر است")
+moveToBE      = input.bool(true, "انتقال SL به BE پس از TP1", group=gRisk, tooltip="منطق Pro BTB: پس از TP1 استاپ به نقطه ورود منتقل می‌شود")
 
 // --- Display ---
-showSpike     = input.bool(true, "Show Spike Markers", group=gVis)
-showBTB       = input.bool(true, "Show BTB Level", group=gVis)
-showSLTP      = input.bool(true, "Show Entry / SL / TP", group=gVis)
-showDash      = input.bool(true, "Show Dashboard", group=gVis)
-noRepaint     = input.bool(true, "Confirmed Bars Only (No Repaint)", group=gVis)
-alertsOn      = input.bool(true, "Enable Alerts", group=gVis)
+showSpike     = input.bool(true, "نمایش نشانگر اسپایک", group=gVis)
+showBTB       = input.bool(true, "نمایش سطح BTB", group=gVis)
+showSLTP      = input.bool(true, "نمایش ورود / SL / TP", group=gVis)
+showDash      = input.bool(true, "نمایش داشبورد", group=gVis)
+noRepaint     = input.bool(true, "فقط کندل‌های تأییدشده (بدون ری‌پینت)", group=gVis)
+alertsOn      = input.bool(true, "فعال‌سازی هشدارها", group=gVis)
 
 // =============================================================================
 // PURE HELPER FUNCTIONS  (only calculations; they never touch global vars)
@@ -123,7 +123,7 @@ f_fmt(p) =>
     str.tostring(p, format.mintick)
 
 f_posLabel(dir, src, e, s, t1, t2) =>
-    src + (dir == 1 ? " LONG" : " SHORT") + "\n@ " + f_fmt(e) + "\nSL " + f_fmt(s) + "\nTP1 " + f_fmt(t1) + "  TP2 " + f_fmt(t2)
+    src + (dir == 1 ? " خرید" : " فروش") + "\n@ " + f_fmt(e) + "\nSL " + f_fmt(s) + "\nTP1 " + f_fmt(t1) + "  TP2 " + f_fmt(t2)
 
 // =============================================================================
 // BASE SERIES
@@ -142,8 +142,8 @@ htfBear = not na(htfEmaF) and not na(htfEmaS) and htfEmaF < htfEmaS
 htfLongOK  = not useHTF or na(htfEmaF) or na(htfEmaS) or htfBull
 htfShortOK = not useHTF or na(htfEmaF) or na(htfEmaS) or htfBear
 
-allowLong  = (tradeDir != "Short Only") and htfLongOK  and (not useEMA or (not na(ema) and close > ema))
-allowShort = (tradeDir != "Long Only")  and htfShortOK and (not useEMA or (not na(ema) and close < ema))
+allowLong  = (tradeDir != "فقط فروش") and htfLongOK  and (not useEMA or (not na(ema) and close > ema))
+allowShort = (tradeDir != "فقط خرید")  and htfShortOK and (not useEMA or (not na(ema) and close < ema))
 
 volOK = not useVol or na(volume) or na(volSMA) or volume >= volSMA * volMult
 
@@ -198,7 +198,7 @@ var int    nWin          = 0
 var int    nLoss         = 0
 var int    nScratch      = 0
 var string lastSpike     = "—"
-var string lastSetup     = "Idle"
+var string lastSetup     = "بیکار"
 var string closeReason   = ""
 
 // Drawing objects (only the last ones are kept)
@@ -277,12 +277,12 @@ if spikeBull
     pbBodySum    := 0.0
     insideBars   := 0
     attempts     := 1
-    lastSpike    := "Bull Spike @ " + f_fmt(close)
-    lastSetup    := "Waiting Pullback (Bull)"
+    lastSpike    := "اسپایک صعودی @ " + f_fmt(close)
+    lastSetup    := "در انتظار پولبک (صعودی)"
     if showSpike
         if not na(lbSpike)
             label.delete(lbSpike)
-        lbSpike := label.new(bar_index, low, "SPIKE", xloc=xloc.bar_index, yloc=yloc.price, style=label.style_label_up, color=color.new(color.green, 0), textcolor=color.white, size=size.small)
+        lbSpike := label.new(bar_index, low, "اسپایک", xloc=xloc.bar_index, yloc=yloc.price, style=label.style_label_up, color=color.new(color.green, 0), textcolor=color.white, size=size.small)
 
 if spikeBear
     state        := 1
@@ -297,12 +297,12 @@ if spikeBear
     pbBodySum    := 0.0
     insideBars   := 0
     attempts     := 1
-    lastSpike    := "Bear Spike @ " + f_fmt(close)
-    lastSetup    := "Waiting Pullback (Bear)"
+    lastSpike    := "اسپایک نزولی @ " + f_fmt(close)
+    lastSetup    := "در انتظار پولبک (نزولی)"
     if showSpike
         if not na(lbSpike)
             label.delete(lbSpike)
-        lbSpike := label.new(bar_index, high, "SPIKE", xloc=xloc.bar_index, yloc=yloc.price, style=label.style_label_down, color=color.new(color.red, 0), textcolor=color.white, size=size.small)
+        lbSpike := label.new(bar_index, high, "اسپایک", xloc=xloc.bar_index, yloc=yloc.price, style=label.style_label_down, color=color.new(color.red, 0), textcolor=color.white, size=size.small)
 
 // =============================================================================
 // PULLBACK + SECOND LEG ENTRY (SP2L / MicroMAP)
@@ -335,7 +335,7 @@ if state == 1 and not spikeBull and not spikeBear
     if tooDeep or tooLong or microBad
         state      := 0
         closeReason := "Invalid"
-        lastSetup  := tooDeep ? "Invalid: Deep Retrace" : tooLong ? "Invalid: Long Pullback" : "Invalid: Micro Candle Too Big"
+        lastSetup  := tooDeep ? "نامعتبر: بازگشت عمیق" : tooLong ? "نامعتبر: پولبک طولانی" : "نامعتبر: کندل میکرو بزرگ"
         needCleanup := true
     else
         bodyOK = f_bodyRatio(open, high, low, close) >= entryBodyMin
@@ -368,11 +368,11 @@ if state == 1 and not spikeBull and not spikeBear
                     nLong += 1
                 else
                     nShort += 1
-                lastSetup := src + (stateDir == 1 ? " LONG @ " : " SHORT @ ") + f_fmt(e)
+                lastSetup := src + (stateDir == 1 ? " خرید @ " : " فروش @ ") + f_fmt(e)
             else
                 state      := 0
                 closeReason := "Invalid"
-                lastSetup  := "Invalid: Risk Too Large"
+                lastSetup  := "نامعتبر: ریسک بیش از حد"
                 needCleanup := true
 
 // =============================================================================
@@ -392,7 +392,7 @@ if btbBull
     btbBreakHigh := high
     btbBreakLow  := low
     btbWait      := 0
-    lastSetup    := "BTB Bull Breakout — Waiting Retest"
+    lastSetup    := "شکست صعودی BTB — منتظر ری‌تست"
     if showBTB
         if not na(lnBTB)
             line.delete(lnBTB)
@@ -409,7 +409,7 @@ if btbBear
     btbBreakHigh := high
     btbBreakLow  := low
     btbWait      := 0
-    lastSetup    := "BTB Bear Breakout — Waiting Retest"
+    lastSetup    := "شکست نزولی BTB — منتظر ری‌تست"
     if showBTB
         if not na(lnBTB)
             line.delete(lnBTB)
@@ -427,20 +427,20 @@ if state == 2 and not btbBull and not btbBear
     if btbWait > btbRetestMax
         state      := 0
         closeReason := "Invalid"
-        lastSetup  := "BTB Expired (No Retest)"
+        lastSetup  := "BTB منقضی شد (بدون ری‌تست)"
         needCleanup := true
     else if stateDir == 1
         if close < btbLevel - tol * 2.0
             state      := 0
             closeReason := "Invalid"
-            lastSetup  := "BTB Invalid: Deep Break"
+            lastSetup  := "BTB نامعتبر: شکست عمیق"
             needCleanup := true
         else
             touched = low <= btbLevel + tol and high >= btbLevel - tol
             holds   = close > btbLevel - tol * 0.5
             closeOK = close > btbLevel and close > open
             bodyOK  = f_bodyRatio(open, high, low, close) >= btbBodyMin
-            touchOK = btbEntryMode == "Close Confirm" or touched
+            touchOK = btbEntryMode == "تأیید با کلوز" or touched
             if touchOK and holds and closeOK and bodyOK and allowLong and confBar
                 e    = close
                 s    = btbBreakLow - atr * slBuffer
@@ -456,24 +456,24 @@ if state == 2 and not btbBull and not btbBear
                     state    := 3
                     stateSource := "Pro BTB"
                     nLong += 1
-                    lastSetup := "Pro BTB LONG @ " + f_fmt(e)
+                    lastSetup := "Pro BTB خرید @ " + f_fmt(e)
                 else
                     state      := 0
                     closeReason := "Invalid"
-                    lastSetup  := "BTB Invalid: Risk Too Large"
+                    lastSetup  := "BTB نامعتبر: ریسک بیش از حد"
                     needCleanup := true
     else if stateDir == -1
         if close > btbLevel + tol * 2.0
             state      := 0
             closeReason := "Invalid"
-            lastSetup  := "BTB Invalid: Deep Break"
+            lastSetup  := "BTB نامعتبر: شکست عمیق"
             needCleanup := true
         else
             touched = low <= btbLevel + tol and high >= btbLevel - tol
             holds   = close < btbLevel + tol * 0.5
             closeOK = close < btbLevel and close < open
             bodyOK  = f_bodyRatio(open, high, low, close) >= btbBodyMin
-            touchOK = btbEntryMode == "Close Confirm" or touched
+            touchOK = btbEntryMode == "تأیید با کلوز" or touched
             if touchOK and holds and closeOK and bodyOK and allowShort and confBar
                 e    = close
                 s    = btbBreakHigh + atr * slBuffer
@@ -489,11 +489,11 @@ if state == 2 and not btbBull and not btbBear
                     state    := 3
                     stateSource := "Pro BTB"
                     nShort += 1
-                    lastSetup := "Pro BTB SHORT @ " + f_fmt(e)
+                    lastSetup := "Pro BTB فروش @ " + f_fmt(e)
                 else
                     state      := 0
                     closeReason := "Invalid"
-                    lastSetup  := "BTB Invalid: Risk Too Large"
+                    lastSetup  := "BTB نامعتبر: ریسک بیش از حد"
                     needCleanup := true
 
 // =============================================================================
@@ -534,18 +534,18 @@ if state == 3
         if high >= tp2
             nWin += 1
             closeReason := "TP2"
-            lastSetup   := "Closed: TP2 Hit"
+            lastSetup   := "بسته شد: TP2 رسید"
             state       := 0
             needCleanup := true
         else if low <= sl
             if tp1Hit and beMoved
                 nScratch  += 1
                 closeReason := "BE"
-                lastSetup   := "Closed: Breakeven"
+                lastSetup   := "بسته شد: سربه‌سر"
             else
                 nLoss     += 1
                 closeReason := "SL"
-                lastSetup   := "Closed: SL Hit"
+                lastSetup   := "بسته شد: حد ضرر"
             if stateSource == "MicroMAP" and attempts < microAttempts
                 attempts  += 1
                 state     := 1
@@ -554,7 +554,7 @@ if state == 3
                 pbLow     := low
                 pbBodySum := 0.0
                 insideBars := 0
-                lastSetup := "MicroMAP Attempt " + str.tostring(attempts) + " — Waiting Re-entry"
+                lastSetup := "تلاش MicroMAP " + str.tostring(attempts) + " — منتظر ورود مجدد"
                 needCleanup := true
             else
                 state      := 0
@@ -571,18 +571,18 @@ if state == 3
         if low <= tp2
             nWin += 1
             closeReason := "TP2"
-            lastSetup   := "Closed: TP2 Hit"
+            lastSetup   := "بسته شد: TP2 رسید"
             state       := 0
             needCleanup := true
         else if high >= sl
             if tp1Hit and beMoved
                 nScratch  += 1
                 closeReason := "BE"
-                lastSetup   := "Closed: Breakeven"
+                lastSetup   := "بسته شد: سربه‌سر"
             else
                 nLoss     += 1
                 closeReason := "SL"
-                lastSetup   := "Closed: SL Hit"
+                lastSetup   := "بسته شد: حد ضرر"
             if stateSource == "MicroMAP" and attempts < microAttempts
                 attempts  += 1
                 state     := 1
@@ -591,7 +591,7 @@ if state == 3
                 pbLow     := low
                 pbBodySum := 0.0
                 insideBars := 0
-                lastSetup := "MicroMAP Attempt " + str.tostring(attempts) + " — Waiting Re-entry"
+                lastSetup := "تلاش MicroMAP " + str.tostring(attempts) + " — منتظر ورود مجدد"
                 needCleanup := true
             else
                 state      := 0
@@ -641,10 +641,10 @@ if needCleanup
 // =============================================================================
 // PLOTS
 // =============================================================================
-plotshape(spikeBull and showSpike, title="Spike Bull", style=shape.labelup, location=location.belowbar, color=color.new(color.green, 0), textcolor=color.white, text="S", size=size.tiny)
-plotshape(spikeBear and showSpike, title="Spike Bear", style=shape.labeldown, location=location.abovebar, color=color.new(color.red, 0), textcolor=color.white, text="S", size=size.tiny)
-plotshape(state[1] == 3 and state == 0 and closeReason == "TP2" and stateDir[1] == 1, title="TP2 Long", style=shape.triangledown, location=location.abovebar, color=color.new(color.green, 0), text="TP2", size=size.tiny)
-plotshape(state[1] == 3 and state == 0 and closeReason == "TP2" and stateDir[1] == -1, title="TP2 Short", style=shape.triangleup, location=location.belowbar, color=color.new(color.green, 0), text="TP2", size=size.tiny)
+plotshape(spikeBull and showSpike, title="اسپایک صعودی", style=shape.labelup, location=location.belowbar, color=color.new(color.green, 0), textcolor=color.white, text="S", size=size.tiny)
+plotshape(spikeBear and showSpike, title="اسپایک نزولی", style=shape.labeldown, location=location.abovebar, color=color.new(color.red, 0), textcolor=color.white, text="S", size=size.tiny)
+plotshape(state[1] == 3 and state == 0 and closeReason == "TP2" and stateDir[1] == 1, title="TP2 خرید", style=shape.triangledown, location=location.abovebar, color=color.new(color.green, 0), text="TP2", size=size.tiny)
+plotshape(state[1] == 3 and state == 0 and closeReason == "TP2" and stateDir[1] == -1, title="TP2 فروش", style=shape.triangleup, location=location.belowbar, color=color.new(color.green, 0), text="TP2", size=size.tiny)
 // NOTE: plot()'s `display` argument must be a const value — a ternary with an
 // input is rejected by the compiler. The toggle is applied to the VALUE instead.
 plot(useEMA ? ema : na, title="EMA", color=color.new(color.orange, 0), linewidth=1)
@@ -657,31 +657,31 @@ var table dash = table.new(position.top_right, 2, 8, bgcolor=color.new(color.bla
 if showDash and barstate.islast
     totalClosed = nWin + nLoss
     wr = totalClosed > 0 ? nWin / totalClosed * 100.0 : 0.0
-    htfTxt = not useHTF ? "Off" : htfBull ? "Bull" : htfBear ? "Bear" : "Neutral"
-    posTxt = state == 3 ? (stateDir == 1 ? "LONG " : "SHORT ") + stateSource : "None"
-    table.cell(dash, 0, 0, "PourSamadi Crypto", text_color=color.white, bgcolor=color.new(color.teal, 0), text_size=size.small)
+    htfTxt = not useHTF ? "خاموش" : htfBull ? "صعودی" : htfBear ? "نزولی" : "خنثی"
+    posTxt = state == 3 ? (stateDir == 1 ? "خرید " : "فروش ") + stateSource : "هیچ"
+    table.cell(dash, 0, 0, "پورصمدی کریپتو", text_color=color.white, bgcolor=color.new(color.teal, 0), text_size=size.small)
     table.cell(dash, 1, 0, syminfo.ticker + " " + timeframe.period, text_color=color.white, bgcolor=color.new(color.teal, 0), text_size=size.small)
-    table.cell(dash, 0, 1, "HTF Trend", text_color=color.white, text_size=size.small)
+    table.cell(dash, 0, 1, "روند HTF", text_color=color.white, text_size=size.small)
     table.cell(dash, 1, 1, htfTxt, text_color=color.white, text_size=size.small)
-    table.cell(dash, 0, 2, "Direction", text_color=color.white, text_size=size.small)
+    table.cell(dash, 0, 2, "جهت", text_color=color.white, text_size=size.small)
     table.cell(dash, 1, 2, tradeDir, text_color=color.white, text_size=size.small)
-    table.cell(dash, 0, 3, "Last Spike", text_color=color.white, text_size=size.small)
+    table.cell(dash, 0, 3, "آخرین اسپایک", text_color=color.white, text_size=size.small)
     table.cell(dash, 1, 3, lastSpike, text_color=color.white, text_size=size.small)
-    table.cell(dash, 0, 4, "Setup", text_color=color.white, text_size=size.small)
+    table.cell(dash, 0, 4, "ستاپ", text_color=color.white, text_size=size.small)
     table.cell(dash, 1, 4, lastSetup, text_color=color.white, text_size=size.small)
-    table.cell(dash, 0, 5, "Position", text_color=color.white, text_size=size.small)
+    table.cell(dash, 0, 5, "پوزیشن", text_color=color.white, text_size=size.small)
     table.cell(dash, 1, 5, posTxt, text_color=color.white, text_size=size.small)
-    table.cell(dash, 0, 6, "Entries L/S", text_color=color.white, text_size=size.small)
+    table.cell(dash, 0, 6, "ورودها خرید/فروش", text_color=color.white, text_size=size.small)
     table.cell(dash, 1, 6, str.tostring(nLong) + " / " + str.tostring(nShort), text_color=color.white, text_size=size.small)
-    table.cell(dash, 0, 7, "W/L/BE", text_color=color.white, text_size=size.small)
+    table.cell(dash, 0, 7, "برد/باخت/سربه‌سر", text_color=color.white, text_size=size.small)
     table.cell(dash, 1, 7, str.tostring(nWin) + "/" + str.tostring(nLoss) + "/" + str.tostring(nScratch) + "  " + str.tostring(wr, "#.#") + "%", text_color=color.white, text_size=size.small)
 
 // =============================================================================
 // ALERT CONDITIONS (use the TradingView Alerts dialog)
 // =============================================================================
-alertcondition(spikeBull, title="Spike Bull", message="SPIKE BULL {{ticker}} {{interval}} @ {{close}}")
-alertcondition(spikeBear, title="Spike Bear", message="SPIKE BEAR {{ticker}} {{interval}} @ {{close}}")
-alertcondition(state == 3 and entryBar == bar_index and stateDir == 1, title="Long Entry", message="LONG Entry {{ticker}} {{interval}} @ {{close}}")
-alertcondition(state == 3 and entryBar == bar_index and stateDir == -1, title="Short Entry", message="SHORT Entry {{ticker}} {{interval}} @ {{close}}")
-alertcondition(state[1] == 3 and state == 0 and closeReason == "TP2", title="TP2 Hit", message="TP2 Hit {{ticker}} {{interval}}")
-alertcondition(state[1] == 3 and state == 0 and (closeReason == "SL" or closeReason == "BE"), title="Stopped / BE", message="Stopped {{ticker}} {{interval}}")
+alertcondition(spikeBull, title="اسپایک صعودی", message="اسپایک صعودی {{ticker}} {{interval}} @ {{close}}")
+alertcondition(spikeBear, title="اسپایک نزولی", message="اسپایک نزولی {{ticker}} {{interval}} @ {{close}}")
+alertcondition(state == 3 and entryBar == bar_index and stateDir == 1, title="ورود خرید", message="ورود خرید {{ticker}} {{interval}} @ {{close}}")
+alertcondition(state == 3 and entryBar == bar_index and stateDir == -1, title="ورود فروش", message="ورود فروش {{ticker}} {{interval}} @ {{close}}")
+alertcondition(state[1] == 3 and state == 0 and closeReason == "TP2", title="رسید TP2", message="رسید TP2 {{ticker}} {{interval}}")
+alertcondition(state[1] == 3 and state == 0 and (closeReason == "SL" or closeReason == "BE"), title="حد ضرر / سربه‌سر", message="حد ضرر {{ticker}} {{interval}}")
