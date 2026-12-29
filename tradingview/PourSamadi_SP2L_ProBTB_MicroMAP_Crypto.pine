@@ -652,7 +652,9 @@ plotshape(spikeBull and showSpike, title="Spike Bull", style=shape.labelup, loca
 plotshape(spikeBear and showSpike, title="Spike Bear", style=shape.labeldown, location=location.abovebar, color=color.new(color.red, 0), textcolor=color.white, text="S", size=size.tiny)
 plotshape(state[1] == 3 and state == 0 and closeReason == "TP2" and stateDir[1] == 1, title="TP2 Long", style=shape.triangledown, location=location.abovebar, color=color.new(color.green, 0), text="TP2", size=size.tiny)
 plotshape(state[1] == 3 and state == 0 and closeReason == "TP2" and stateDir[1] == -1, title="TP2 Short", style=shape.triangleup, location=location.belowbar, color=color.new(color.green, 0), text="TP2", size=size.tiny)
-plot(ema, title="EMA", color=color.new(color.orange, 0), linewidth=1, display=useEMA ? display.all : display.none)
+// NOTE: plot()'s `display` argument must be a const value — a ternary with an
+// input is rejected by the compiler. The toggle is applied to the VALUE instead.
+plot(useEMA ? ema : na, title="EMA", color=color.new(color.orange, 0), linewidth=1)
 
 // =============================================================================
 // DASHBOARD
