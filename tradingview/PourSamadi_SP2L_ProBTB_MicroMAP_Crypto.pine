@@ -29,14 +29,7 @@
 // سلب مسئولیت: معامله کریپتو پرریسک است. این اندیکاتور توصیه مالی نیست.
 // =============================================================================
 
-indicator("PourSamadi SP2L + Pro BTB + MicroMAP | Crypto",
-    shorttitle="PourSamadi Crypto",
-    overlay=true,
-    max_bars_back=500,
-    max_lines_count=200,
-    max_boxes_count=100,
-    max_labels_count=200,
-    dynamic_requests=true)
+indicator("PourSamadi SP2L + Pro BTB + MicroMAP | Crypto", shorttitle="PourSamadi Crypto", overlay=true, max_bars_back=500, max_lines_count=200, max_boxes_count=100, max_labels_count=200, dynamic_requests=true)
 
 // =============================================================================
 // INPUTS
