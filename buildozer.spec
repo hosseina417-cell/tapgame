@@ -1,25 +1,25 @@
 [app]
 
 # ====== مشخصات برنامه ======
-title = V2Ray Config Finder
-package.name = v2rayfinder
-package.domain = ir.v2rayfinder
+title = دیاگ خودرو OBD-II
+package.name = cardiag
+package.domain = ir.cardiag
 
 source.dir = .
 source.include_exts = py,png,jpg,kv,atlas,ttf,txt
-source.exclude_dirs = docs, bin, p4a-recipes, .github
+source.exclude_dirs = docs, bin, p4a-recipes, .github, tests
 
 version = 1.0.0
 
 # ====== نیازمندی‌ها ======
-# urllib + certifi به‌جای requests تا زنجیرهٔ وابستگی کوتاه و بیلد پایدار بماند
-requirements = python3,kivy==2.3.0,certifi,arabic_reshaper==3.0.0,python-bidi==0.6.9,six
+# pyjnius + android برای دسترسی به Bluetooth RFCOMM بومی اندروید
+requirements = python3,kivy==2.3.0,certifi,arabic_reshaper==3.0.0,python-bidi==0.6.9,six,pyjnius,android
 
 orientation = portrait
 fullscreen = 0
 
 # ====== اندروید ======
-android.permissions = INTERNET,ACCESS_NETWORK_STATE
+android.permissions = INTERNET,ACCESS_NETWORK_STATE,BLUETOOTH,BLUETOOTH_ADMIN,BLUETOOTH_CONNECT,ACCESS_FINE_LOCATION,ACCESS_COARSE_LOCATION,WAKE_LOCK
 android.api = 33
 android.minapi = 21
 android.archs = arm64-v8a, armeabi-v7a
