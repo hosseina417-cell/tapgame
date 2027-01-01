@@ -11,6 +11,12 @@ Fix: use the official release tarball (which ships a pre-generated
 the version-info from the produced library (same effect as upstream's
 remove-version-info.patch) by editing Makefile.in before configuring,
 so the SONAME stays `libffi.so`.
+
+We additionally pass `--disable-exec-static-tramp`: libffi 3.4.x's
+`src/tramp.c` calls `open_temp_exec_file()` without a declaration, which
+modern Clang (Android NDK r28c) rejects as
+`-Wimplicit-function-declaration`. Static exec trampolines are unusable
+on Android anyway, so disabling them avoids the upstream bug cleanly.
 """
 from os.path import join
 from multiprocessing import cpu_count
@@ -39,6 +45,7 @@ class LibffiRecipe(Recipe):
                     '--host=' + arch.command_prefix,
                     '--prefix=' + self.get_build_dir(arch.arch),
                     '--disable-builddir',
+                    '--disable-exec-static-tramp',
                     '--enable-shared', _env=env)
             shprint(sh.make, '-j', str(cpu_count()), 'libffi.la', _env=env)
 
