@@ -20,12 +20,16 @@ fullscreen = 0
 
 # ====== اندروید ======
 android.permissions = INTERNET,ACCESS_NETWORK_STATE,BLUETOOTH,BLUETOOTH_ADMIN,BLUETOOTH_CONNECT,ACCESS_FINE_LOCATION,ACCESS_COARSE_LOCATION,WAKE_LOCK
-android.api = 33
+android.api = 35
 android.minapi = 21
-# پایدار و موجود در sdkmanager (نسخهٔ پیش‌فرض p4a گاهی rc را بدون خط‌تیره می‌خواهد)
-android.build_tools_version = 35.0.0
 android.archs = arm64-v8a, armeabi-v7a
 android.accept_sdk_license = True
+
+# از Android SDK ازپیش‌نصب‌شدهٔ GitHub Runner استفاده می‌کنیم تا از باگ buildozer
+# در انتخاب «build-tools;38.0.0rc2» (که sdkmanager آن را نمی‌یابد) جلوگیری شود.
+# برای بیلد محلی این دو خط را حذف/تغییر دهید.
+android.sdk_path = /usr/local/lib/android/sdk
+android.skip_update = True
 
 # recipe محلی libffi برای رفع خطای LT_SYS_SYMBOL_USCORE در CI
 p4a.local_recipes = ./p4a-recipes
