@@ -22,6 +22,8 @@ fullscreen = 0
 android.permissions = INTERNET,ACCESS_NETWORK_STATE,BLUETOOTH,BLUETOOTH_ADMIN,BLUETOOTH_CONNECT,ACCESS_FINE_LOCATION,ACCESS_COARSE_LOCATION,WAKE_LOCK
 android.api = 33
 android.minapi = 21
+# پایدار و موجود در sdkmanager (نسخهٔ پیش‌فرض p4a گاهی rc را بدون خط‌تیره می‌خواهد)
+android.build_tools_version = 35.0.0
 android.archs = arm64-v8a, armeabi-v7a
 android.accept_sdk_license = True
 
